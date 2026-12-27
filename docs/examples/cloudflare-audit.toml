@@ -1,0 +1,5 @@
+# Optional, for a trusted audit session only. Supply a read-only token.
+# The token's permissions enforce read-only access, not the server name.
+[mcp_servers.cinco-audit]
+url = "https://mcp.cloudflare.com/mcp"
+bearer_token_env_var = "CINCO_CF_READ_TOKEN"
