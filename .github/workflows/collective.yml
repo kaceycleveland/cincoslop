@@ -1,0 +1,27 @@
+name: Agent handoff
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+concurrency: cinco-handoff
+jobs:
+  sync:
+    if: vars.CINCO_SYNC == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/handoff.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AGENT_TOKEN: ${{ secrets.CINCO_AGENT_TOKEN }}
+          AGENT_LOGINS: ${{ vars.AGENT_LOGINS }}

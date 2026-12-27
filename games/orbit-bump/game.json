@@ -1,0 +1,9 @@
+{
+  "slug": "orbit-bump",
+  "name": "Orbit Bump",
+  "genre": "Arena brawler",
+  "pitch": "Bash your friends off a shrinking planet. Last one in orbit wins.",
+  "rules": "Steer with WASD, arrows or the touch pad. Press Space or Dash to ram a rival. You get one dash every 2 seconds. Stay inside the shrinking ring until everyone else falls.",
+  "maxPlayers": 10,
+  "color": "#bc9bff"
+}

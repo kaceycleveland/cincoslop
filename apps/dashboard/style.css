@@ -1,0 +1,536 @@
+@font-face {
+  font-family: Space;
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2");
+}
+@font-face {
+  font-family: Archivo;
+  src: url("@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2");
+}
+@font-face {
+  font-family: Mono;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2");
+}
+:root {
+  --ink: #191923;
+  --lime: #c2fa56;
+  --line: 2px solid var(--ink);
+  font-family: Space, sans-serif;
+  color: var(--ink);
+  background: #f7f5ec;
+  font-weight: 500;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+body {
+  background-image: radial-gradient(#26233b14 0.8px, transparent 0.85px);
+  background-size: 16px 16px;
+  min-height: 100vh;
+}
+.wrap {
+  width: min(1140px, 89%);
+  margin: auto;
+}
+header {
+  background: #fffef7;
+  border-bottom: var(--line);
+}
+.bar,
+.brand,
+nav,
+.user,
+.row,
+.heading,
+.actions,
+.btn,
+button,
+.stats,
+.stats span,
+.players,
+.badge,
+.eyebrow,
+.server,
+.steps,
+.steps span,
+footer,
+.pr form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bar,
+.heading,
+.row,
+.server,
+footer {
+  justify-content: space-between;
+}
+.bar {
+  height: 82px;
+}
+a {
+  color: inherit;
+}
+.brand {
+  font: 950 39px Archivo;
+  letter-spacing: -2px;
+  text-decoration: none;
+  gap: 7px;
+}
+.brand svg {
+  background: var(--lime);
+  border: var(--line);
+  padding: 4px;
+  width: 41px;
+  height: 41px;
+  transform: rotate(-10deg);
+  border-radius: 11px;
+  stroke-width: 2.4;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  stroke-width: 2.2;
+}
+button,
+.btn {
+  font: 700 15px Space;
+  color: var(--ink);
+  background: white;
+  border: var(--line);
+  border-radius: 10px;
+  padding: 11px 17px;
+  cursor: pointer;
+  text-decoration: none;
+  justify-content: center;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+  white-space: nowrap;
+}
+button:hover,
+.btn:hover {
+  background: #eeeafc;
+}
+button:disabled {
+  background: #eeede8;
+  color: #68676e;
+  border-color: #cccbc7;
+  cursor: default;
+}
+.primary {
+  background: var(--lime);
+  box-shadow: 3px 3px var(--ink);
+}
+.primary:hover {
+  background: #d5ff82;
+  transform: translate(-1px, -1px);
+}
+.primary:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+nav {
+  gap: 4px;
+}
+nav button,
+.plain,
+.icon {
+  border: none;
+  background: none;
+  padding: 10px 14px;
+}
+.current,
+.current:hover {
+  color: white;
+  background: var(--ink);
+}
+.icon {
+  padding: 8px;
+}
+.user {
+  font-size: 14px;
+}
+.user small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: #d6beff;
+  font-weight: 800;
+  font-size: 18px;
+  border: var(--line);
+  border-radius: 50%;
+}
+.heading {
+  margin: 54px 0 24px;
+}
+h1,
+h2,
+h3 {
+  font-family: Archivo;
+  font-weight: 850;
+  letter-spacing: -0.045em;
+}
+h1 {
+  font-size: clamp(44px, 5.5vw, 72px);
+  line-height: 1.05;
+}
+h2 {
+  font-size: 32px;
+}
+h3 {
+  font-size: 24px;
+}
+.eyebrow,
+.badge,
+small,
+.stats,
+footer,
+.players {
+  font: 13px Mono;
+}
+.eyebrow {
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--lime);
+  border: 1.5px solid;
+  border-radius: 50%;
+}
+.stats {
+  gap: 0;
+  margin-bottom: 26px;
+}
+.stats span {
+  padding: 0 20px;
+  border-right: 1px solid #bbb9b1;
+  gap: 8px;
+}
+.stats span:first-child {
+  padding-left: 0;
+}
+.stats span:last-child {
+  border: none;
+}
+.stats svg,
+.players svg {
+  width: 17px;
+}
+.games {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+}
+article,
+section {
+  border: var(--line);
+  border-radius: 20px;
+  box-shadow: 5px 5px var(--ink);
+  overflow: hidden;
+  background: #fffef9;
+}
+.cover {
+  position: relative;
+  background-size: cover;
+  aspect-ratio: 800/390;
+  border-bottom: var(--line);
+  container-type: inline-size;
+  isolation: isolate;
+}
+.poster {
+  position: absolute;
+  top: 31%;
+  left: 6.5%;
+  transform: rotate(-8deg) skew(-6deg);
+  font: 950 60px/0.88 Archivo;
+  letter-spacing: -0.065em;
+  text-transform: uppercase;
+  color: #fffde7;
+}
+.poster div {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 1.4cqw #1c122e;
+  text-shadow: 0 1.3cqw #1c122e;
+}
+.poster div + div {
+  color: #e3ff58;
+}
+.badge {
+  display: inline-flex;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  gap: 7px;
+  border: var(--line);
+  background: #fffdf6;
+  border-radius: 24px;
+  padding: 5px 11px;
+  vertical-align: middle;
+}
+.cover .badge {
+  position: absolute;
+  top: 6%;
+  left: 3%;
+}
+.badge i {
+  background: #aeacb7;
+}
+.live i {
+  background: #7bf55b;
+}
+.body {
+  padding: 25px 27px 24px;
+}
+.players {
+  border-radius: 7px;
+  background: #efeee8;
+  padding: 5px 10px;
+  gap: 6px;
+}
+p {
+  color: #56555e;
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 12px 0 22px;
+}
+article p {
+  min-height: 48px;
+  max-width: 94%;
+}
+article .actions {
+  justify-content: space-between;
+  padding-top: 19px;
+  border-top: 1px solid #deddd7;
+}
+article .plain {
+  margin-left: -10px;
+}
+section {
+  padding: 26px;
+  margin: 20px 0;
+  box-shadow: 3px 3px;
+  border-radius: 14px;
+}
+small,
+footer {
+  color: #62616b;
+}
+footer {
+  border-top: 1px solid #c7c5bc;
+  padding: 22px 0 35px;
+  margin-top: 50px;
+}
+h3 + small {
+  display: block;
+  margin-top: 7px;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #1716248c;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  overflow: auto;
+  z-index: 3;
+}
+.overlay section {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 32px;
+}
+.overlay h2 {
+  margin-top: 8px;
+}
+.close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+}
+label {
+  display: block;
+  margin: 20px 0;
+  font-weight: 700;
+}
+input,
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  border: 1.5px solid;
+  border-radius: 8px;
+  padding: 11px;
+  font: 500 16px Space;
+  resize: vertical;
+}
+.error {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffbdbe;
+  z-index: 5;
+  white-space: normal;
+}
+.empty {
+  text-align: center;
+  padding: 44px;
+}
+.empty svg {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 12px;
+}
+.steps,
+.pr {
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.steps span {
+  background: #eeeef4;
+  padding: 8px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.steps .now {
+  background: var(--lime);
+}
+.pr input {
+  width: 160px;
+  margin: 0;
+}
+.brief {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+h3 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 14px 0;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  nav button {
+    font-size: 14px;
+    padding: 9px;
+  }
+  .wrap {
+    width: min(620px, 92%);
+  }
+  .games {
+    grid-template-columns: 1fr;
+  }
+  .heading {
+    margin-top: 34px;
+  }
+  .server {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .heading .primary {
+    font-size: 14px;
+    padding: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .brand {
+    font-size: 31px;
+  }
+  .brand svg,
+  .avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .user {
+    gap: 5px;
+  }
+  .btn,
+  button {
+    padding: 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  nav button {
+    font-size: 13px;
+    padding: 8px 7px;
+  }
+  .heading {
+    align-items: flex-end;
+  }
+  h1 {
+    font-size: 37px;
+  }
+  h2 {
+    font-size: 26px;
+  }
+  .heading .primary {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .stats span {
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  .stats {
+    flex-wrap: wrap;
+  }
+  .eyebrow,
+  small,
+  footer,
+  .badge {
+    font-size: 11px;
+  }
+  .badge {
+    padding: 4px 8px;
+  }
+  section,
+  .body {
+    padding: 17px;
+  }
+  p {
+    font-size: 15px;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+  .plain {
+    padding: 9px;
+  }
+  .user strong,
+  .avatar + div {
+    display: none;
+  }
+  .overlay section {
+    padding: 24px;
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "slug": "hex-panic",
+  "name": "Hex Panic",
+  "genre": "Survival",
+  "pitch": "Every step melts the floor. Cut off your friends before you run out of tiles.",
+  "rules": "Move with WASD, arrows or the touch pad. Tiles crack underfoot and drop after a second. Use Space or Leap to hop across gaps. Save a route back to safety and be the last one standing.",
+  "maxPlayers": 10,
+  "color": "#ff9765"
+}

@@ -1,0 +1,60 @@
+name: friendslop
+services:
+  edge:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+    restart: unless-stopped
+    depends_on: [gateway]
+    networks: [front]
+  gateway:
+    image: friendslop-game:local
+    build:
+      context: .
+      target: runtime
+    environment:
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?required}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?required}
+      ADMIN_DISCORD_IDS: ${ADMIN_DISCORD_IDS:?required}
+      CONTROL_TOKEN: ${CONTROL_TOKEN:?required}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      AGENT_LOGINS: ${AGENT_LOGINS:-}
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+    volumes: [state:/app/data]
+    networks: [front, control, games]
+    restart: unless-stopped
+    depends_on: [controller]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)})",
+        ]
+      interval: 30s
+      timeout: 4s
+  controller:
+    build:
+      context: .
+      target: controller
+    environment:
+      CONTROL_TOKEN: ${CONTROL_TOKEN:?required}
+    volumes: [/var/run/docker.sock:/var/run/docker.sock]
+    restart: unless-stopped
+    networks: [control]
+networks:
+  front: {}
+  control:
+    internal: true
+  games:
+    name: friendslop_games
+    internal: true
+volumes:
+  state: {}
+  certs: {}
