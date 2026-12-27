@@ -504,7 +504,7 @@ function App() {
         )}
         <footer>
           <span>cinco.kleveland.dev</span>
-          <span>{local ? "Local preview" : "Friendslop arcade"}</span>
+          <span>{local ? "Local preview" : "Cincoslop arcade"}</span>
         </footer>
       </main>
       {(rules || editing !== undefined) && (

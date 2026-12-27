@@ -76,7 +76,7 @@ for (const app of ["gateway", "controller"])
 await browser("apps/entry.ts", "dist/public/entry.js");
 await writeFile(
   "dist/public/index.html",
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c2fa56'/%3E%3Ctext x='6' y='24' font-size='26' font-weight='bold'%3EC%3C/text%3E%3C/svg%3E"><title>Cinco • Friendslop</title><script type="module" src="/entry.js"></script></head><body><div id="root"></div></body></html>`,
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c2fa56'/%3E%3Ctext x='6' y='24' font-size='26' font-weight='bold'%3EC%3C/text%3E%3C/svg%3E"><title>Cinco • Cincoslop</title><script type="module" src="/entry.js"></script></head><body><div id="root"></div></body></html>`,
 );
 await configure(catalog, process.argv.includes("--preview"));
 console.log("Built", catalog.map((g) => g.slug).join(", "));

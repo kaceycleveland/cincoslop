@@ -1,4 +1,4 @@
-# Cinco · friendslop
+# Cinco · cincoslop
 
 Cinco is a multiplayer arcade for friends. Wrangler publishes the dashboard at **cinco.kleveland.dev** and each Three.js client at **{slug}.cinco.kleveland.dev** on Cloudflare Workers Static Assets. One Cloudflare Tunnel connects **cinco-api.kleveland.dev** to the VM for Discord, management and WebSockets. An admin queues ideas. An agent collective implements each idea in four independently reviewed PRs.
 

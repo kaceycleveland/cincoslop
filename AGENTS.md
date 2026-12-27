@@ -1,4 +1,4 @@
-# Friendslop agent instructions
+# Cincoslop agent instructions
 
 Build Cinco, a collection of original, short multiplayer games friends can play together in a browser. The dashboard lives at `cinco.kleveland.dev`. Published games live at `{slug}.cinco.kleveland.dev`. Each game uses Three.js, Discord identity from the gateway and a server-authoritative lobby for at most 10 people.
 

@@ -15,7 +15,7 @@ const port = (slug: string) =>
   Number(process.env.LOCAL_GAME_PORT || 19000) +
   catalog.findIndex((g) => g.slug === slug);
 export const address = (slug: string) =>
-  local ? "127.0.0.1:" + port(slug) : "friendslop-game-" + slug + ":9000";
+  local ? "127.0.0.1:" + port(slug) : "cincoslop-game-" + slug + ":9000";
 export const key = (slug: string) =>
   createHmac("sha256", token).update(slug).digest("hex");
 export async function status(slug: string): Promise<Status> {

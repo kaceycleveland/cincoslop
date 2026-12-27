@@ -9,9 +9,9 @@ const exec = promisify(execFile);
 const docker = async (...args: string[]) =>
   (await exec("docker", args, { timeout: 20000 })).stdout.trim();
 const busy = new Set<string>();
-const image = "friendslop-game:local";
-const prefix = "friendslop-game-";
-const network = "friendslop_games";
+const image = "cincoslop-game:local";
+const prefix = "cincoslop-game-";
+const network = "cincoslop_games";
 async function managed(name: string) {
   const listed = await docker(
     "ps",
