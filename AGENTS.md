@@ -4,6 +4,7 @@ Build Cinco, a collection of original, short multiplayer games friends can play 
 
 ## Cloudflare Free is a design constraint
 
+- Limit Cloudflare to static hosting, DNS, TLS and the VM tunnel. Keep AI services and agent integrations out of Cloudflare. Game-development and review agents may run local checks without Cloudflare credentials. The release operator manages the account and publishes releases.
 - Use Wrangler for browser deployments. `npm run cf:check` validates the public build and runs a local dry run. The build generates exact Custom Domains from released manifests. Keep `api` reserved for local routing.
 - Keep the Worker assets-only. Only `dist/public` is public. Keep secrets, auth, SQLite, lobby simulation and sockets on the VM behind one Tunnel at `cinco-api.kleveland.dev`. Preserve host-only cookies, the dashboard origin check and per-game session gate.
 - Stay within the [Cloudflare budgets](docs/cloudflare.md). Never add paid services, upgrade plans, bypass release checks or widen the published folder to solve quota errors. Report any shared-account capacity issue before rollout.

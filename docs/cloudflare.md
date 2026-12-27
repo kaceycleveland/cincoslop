@@ -20,7 +20,7 @@ These are conservative project limits. Check the dashboard before creating the f
 
 ## Publish a reviewed release
 
-See [Cloudflare tools for Cinco releases](cloudflare-agents.md) for optional Codex documentation search, read-only account inspection and deployment options.
+The release operator manages Cloudflare hosting, DNS, TLS and the Tunnel. Game development and PR review run separately, without Cloudflare account access.
 
 1. Complete the [VM setup](vm.md) through the API health check. Verify the proxied `cinco-api` CNAME targets the tunnel. Leave the dashboard and game names free of conflicting records.
 2. On a trusted release machine use Node 24 and `npm ci`. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the release environment. Scope the token to the selected account and `kleveland.dev`. Grant Workers Scripts Edit, Workers Routes Edit, Zone Read and DNS Read for [Worker deployment](https://developers.cloudflare.com/workers/authorization/workers/) and inventory checks. Keep this token outside the VM, public build, PR jobs and Git.
