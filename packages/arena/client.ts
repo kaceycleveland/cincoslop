@@ -1,3 +1,4 @@
+import { browserSites } from "../../apps/sites.ts";
 import * as T from "three";
 import { colors, hexes, type Frame } from "./model.ts";
 import "./play.css";
@@ -5,7 +6,7 @@ import type { Game } from "../../apps/shared.ts";
 export function play(game: Game, ability: string) {
   document.title = game.name + " • Cinco";
   const hex = ability === "Leap";
-  document.body.innerHTML = `<header><a href="/home">← Cinco</a><b>${game.name}</b><span id="count"></span></header>
+  document.body.innerHTML = `<header><a href="${browserSites().origin()}">← Cinco</a><b>${game.name}</b><span id="count"></span></header>
  <main>Connecting…</main><aside></aside><footer><div id="stick">✥</div><span>WASD / arrows to move <br> Space to ${ability.toLowerCase()}</span><button>${ability}</button></footer>`;
   const status = document.querySelector("main")!,
     board = document.querySelector("aside")!,
@@ -154,9 +155,7 @@ export function play(game: Game, ability: string) {
   };
   button.onlostpointercapture = () => keys.delete("Space");
   const ws = new WebSocket(
-    (location.protocol === "https:" ? "wss://" : "ws://") +
-      location.host +
-      "/socket",
+    browserSites().api.replace(/^http/, "ws") + "/socket",
   );
   const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
   const interval = setInterval(() => {

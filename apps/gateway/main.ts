@@ -6,11 +6,11 @@ import { WebSocket, WebSocketServer } from "ws";
 import {
   auth,
   identity,
-  gameHost,
+  gameOrigin,
+  apiHost,
   origin,
   host,
   port,
-  redeem,
 } from "./auth.ts";
 import {
   local,
@@ -33,9 +33,7 @@ db.exec("PRAGMA journal_mode=WAL");
 db.exec("CREATE TABLE IF NOT EXISTS maintenance (enabled INTEGER PRIMARY KEY)");
 let maintenance = !!db.prepare("SELECT enabled FROM maintenance").get();
 const live = new Set<WebSocket>();
-const assets = new Map(
-  catalog.map((g) => [g.slug, express.static("dist/" + g.slug)]),
-);
+const assets = express.static("dist/public");
 const agentToken = process.env.AGENT_TOKEN;
 if (agentToken && agentToken.length < 32) throw Error("AGENT_TOKEN too short");
 app.use((req, res, next) => {
@@ -45,41 +43,56 @@ app.use((req, res, next) => {
     "Cache-Control": "no-store",
     "Content-Security-Policy":
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' " +
-      (local ? "ws:" : "wss:") +
+      (local ? "http://" + apiHost + " ws://" + apiHost : "'self'") +
       "; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   });
   if (req.path === "/health") return res.json({ ok: true });
-  if (req.path === "/tls/allow")
-    return res.sendStatus(
-      req.query.domain === host || gameHost(String(req.query.domain))
-        ? 200
-        : 404,
-    );
-  const game = gameHost(req.headers.host);
-  if (game) {
-    if (req.method !== "GET") return res.sendStatus(405);
-    if (req.path.startsWith("/join/"))
-      return redeem(req.path.slice(6), game.slug, res);
-    if (!identity(req, game.slug))
-      return res.redirect(origin() + "/play/" + game.slug);
-    if (req.path === "/home") return res.redirect(origin());
-    return assets.get(game.slug)!(req, res, () => res.sendStatus(404));
+  const source = req.headers.origin;
+  if (local && req.headers.host === "localhost:" + port) {
+    if (req.path === "/auth/login")
+      return res.redirect("http://" + apiHost + req.originalUrl);
+    return res.redirect(origin());
   }
-  if (req.headers.host !== host) return res.sendStatus(404);
+  if (
+    local &&
+    (req.headers.host === host || gameOrigin("http://" + req.headers.host))
+  )
+    return assets(req, res, () => res.sendStatus(404));
+  if (req.headers.host !== apiHost) return res.sendStatus(404);
   res.locals.agent =
     !!agentToken &&
     req.headers.authorization === "Bearer " + agentToken &&
     req.path.startsWith("/api/ideas");
+  // Permit game origins to ask only about their own session, never to read
+  // dashboard state or send administrative actions with the API cookie.
   if (
-    req.method !== "GET" &&
-    req.method !== "HEAD" &&
+    source === origin() ||
+    (req.path === "/api/session" && gameOrigin(source) && req.method === "GET")
+  ) {
+    res.vary("Origin");
+    res.set({
+      "Access-Control-Allow-Origin": source!,
+      "Access-Control-Allow-Credentials": "true",
+    });
+    if (req.method === "OPTIONS") {
+      res.set({
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "GET, POST, PATCH",
+        "Access-Control-Max-Age": "600",
+      });
+      return res.sendStatus(204);
+    }
+  } else if (
     !res.locals.agent &&
-    req.headers.origin !== origin()
+    (source || !["GET", "HEAD"].includes(req.method))
   )
     return res.sendStatus(403);
   next();
 });
-
+app.get("/api/session", (req, res) => {
+  if (!gameOrigin(req.headers.origin)) return res.sendStatus(403);
+  res.sendStatus(identity(req) ? 200 : 401);
+});
 app.use(express.json({ limit: "20kb" }));
 auth(app);
 app.get("/api/dashboard", async (req, res) => {
@@ -148,21 +161,16 @@ app.post("/api/servers/:slug/:action", async (req, res) => {
       .json({ error: "Server action failed. Check controller logs." });
   }
 });
-app.use(express.static("dist/dashboard"));
+
 app.use(((err, req, res, next) => {
   res.status(err.status === 400 ? 400 : 500).json({ error: "Request failed" });
 }) as express.ErrorRequestHandler);
 const server = createServer(app);
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 512 });
 server.on("upgrade", (req, socket, head) => {
-  const game = gameHost(req.headers.host);
-  const user = game && identity(req, game.slug);
-  if (
-    !user ||
-    !game ||
-    req.url !== "/socket" ||
-    req.headers.origin !== origin(game.slug)
-  )
+  const game = gameOrigin(req.headers.origin);
+  const user = game && identity(req);
+  if (!user || !game || req.url !== "/socket" || req.headers.host !== apiHost)
     return socket.destroy();
   sockets.handleUpgrade(req, socket, head, (client) => {
     if (!user.admin) {

@@ -1,6 +1,6 @@
 # Cinco · friendslop
 
-Cinco is a multiplayer arcade for friends. A shared TypeScript gateway serves the dashboard at **cinco.kleveland.dev** and routes each Three.js game to **{slug}.cinco.kleveland.dev**. An admin queues ideas. An agent collective implements each idea in four independently reviewed PRs.
+Cinco is a multiplayer arcade for friends. Wrangler publishes the dashboard at **cinco.kleveland.dev** and each Three.js client at **{slug}.cinco.kleveland.dev** on Cloudflare Workers Static Assets. One Cloudflare Tunnel connects **cinco-api.kleveland.dev** to the VM for Discord, management and WebSockets. An admin queues ideas. An agent collective implements each idea in four independently reviewed PRs.
 
 | Game                           | What happens                                                           |
 | ------------------------------ | ---------------------------------------------------------------------- |
@@ -26,6 +26,10 @@ Open [localhost:3000](http://localhost:3000), select **Local admin**, start a se
 - **Workshop** lets admins submit, edit, archive or restore ideas, attach stage PRs and verify independent review. The [agent guide](AGENTS.md) describes the four stages and [handoff setup](docs/agents.md) connects GitHub.
 - **Servers** starts, stops and replaces a container per game. Maintenance disconnects non-admins and pauses their joins. Admins can still test.
 - **[VM walkthrough](docs/vm.md)** covers DNS, TLS, Discord, container deployment, updates and recovery.
+
+## Cloudflare Free
+
+Run `npm run cf:check` for the build, tests, budget checks and local Wrangler dry run. See [Cloudflare setup and limits](docs/cloudflare.md) for the live preflight and publication commands. The free-tier design uses one assets-only project, automatic per-game TLS and one tunnel. There are no dynamic Worker handlers or storage bindings.
 
 ## Contribute
 

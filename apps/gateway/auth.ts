@@ -3,6 +3,7 @@ import { parseCookie } from "cookie";
 import type { Express, Response } from "express";
 import type { IncomingMessage } from "node:http";
 import { local } from "./servers.ts";
+import { sites } from "../sites.ts";
 import { catalog, required, findGame } from "../config.ts";
 
 const id = local ? "" : required("DISCORD_CLIENT_ID");
@@ -15,11 +16,11 @@ const admins = local
 if (!admins.every((x) => /^\d+$/.test(x)))
   throw Error("Invalid ADMIN_DISCORD_IDS");
 export const port = local ? Number(process.env.PORT || 3000) : 3000;
-export const host = local ? "localhost:" + port : "cinco.kleveland.dev";
-export const origin = (slug = "") =>
-  (local ? "http://" : "https://") + (slug ? slug + "." : "") + host;
-export const gameHost = (name?: string) =>
-  catalog.find((g) => name === g.slug + "." + host);
+export const { host, apiHost, api, origin } = sites(
+  local ? String(port) : undefined,
+);
+export const gameOrigin = (source?: string) =>
+  catalog.find((g) => source === origin(g.slug));
 const random = () => randomBytes(32).toString("hex");
 const cookie = local ? "cinco" : "__Host-cinco";
 const options = {
@@ -28,51 +29,26 @@ const options = {
   sameSite: "lax",
   path: "/",
 } as const;
-const callback = origin() + "/auth/callback";
+const callback = api + "/auth/callback";
 type User = { id: string; name: string; admin: boolean; expires: number };
 const sessions = new Map<string, User>();
-const tickets = new Map<
-  string,
-  { user: User; slug: string; expires: number }
->();
 const states = new Map<string, { slug: string; expires: number }>();
 setInterval(() => {
-  for (const map of [sessions, tickets, states])
+  for (const map of [sessions, states])
     for (const [k, v] of map) if (v.expires <= Date.now()) map.delete(k);
 }, 60000).unref();
-function establish(res: Response, user: User, slug = "") {
+function establish(res: Response, user: User) {
   const token = random();
-  sessions.set(slug + ":" + token, user);
+  sessions.set(token, user);
   res.cookie(cookie, token, { ...options, maxAge: user.expires - Date.now() });
 }
-export function identity(req: IncomingMessage, slug = "") {
+export function identity(req: IncomingMessage) {
   const token = parseCookie(req.headers.cookie || "")[cookie];
-  const user = sessions.get(slug + ":" + token);
+  if (!token) return undefined;
+  const user = sessions.get(token);
   if (user && user.expires > Date.now()) return user;
 }
-export function redeem(token: string, slug: string, res: Response) {
-  const ticket = tickets.get(token);
-  if (
-    !ticket ||
-    ticket.slug !== slug ||
-    ticket.expires <= Date.now() ||
-    ticket.user.expires <= Date.now()
-  )
-    return res.status(403).send("Link expired. Return to Cinco and try again.");
-  tickets.delete(token);
-  establish(res, ticket.user, slug);
-  res.redirect("/");
-}
 export function auth(app: Express) {
-  app.get("/play/:slug", (req, res) => {
-    const { slug } = req.params;
-    if (!findGame(slug)) return res.sendStatus(404);
-    const user = identity(req);
-    if (!user) return res.redirect("/auth/login?game=" + slug);
-    const ticket = random();
-    tickets.set(ticket, { slug, user, expires: Date.now() + 30000 });
-    res.redirect(origin(slug) + "/join/" + ticket);
-  });
   app.get("/auth/login", (req, res) => {
     const slug = findGame(String(req.query.game))?.slug || "";
     if (local) {
@@ -83,7 +59,7 @@ export function auth(app: Express) {
         admin,
         expires: Date.now() + 86400000,
       });
-      return res.redirect(slug ? "/play/" + slug : "/");
+      return res.redirect(origin(slug));
     }
     const state = random();
     states.set(state, { slug, expires: Date.now() + 300000 });
@@ -142,7 +118,7 @@ export function auth(app: Express) {
         admin: admins.includes(profile.id),
         expires: Date.now() + 86400000,
       });
-      res.redirect(request.slug ? "/play/" + request.slug : "/");
+      res.redirect(origin(request.slug));
     } catch {
       res
         .status(502)

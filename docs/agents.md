@@ -13,11 +13,11 @@ The gateway tracks stages in SQLite. A GitHub workflow can publish the next assi
 
 The author follows [AGENTS.md](../AGENTS.md) and opens a PR to `main` with the exact issue prefix. A different allowed agent reviews the current head. After merge the gateway verifies the title, author, base branch, merge and latest reviewer decision against GitHub. The next sync opens the next stage issue. Archiving closes the synchronized assignment on the next pass. Keep stage issues open until verification.
 
-With synchronization disabled, admins can attach the PR number and select **Verify & advance** directly. **Shipped** records the merged Deploy PR. Use the [VM walkthrough](vm.md) to roll out and verify the build. This workflow never logs into the VM.
+With synchronization disabled, admins can attach the PR number and select **Verify & advance** directly. **Shipped** records the merged Deploy PR. Use the [VM walkthrough](vm.md) to roll out both the VM and Wrangler build from the same commit. This workflow never logs into the VM.
 
 ## External worker API
 
-Send `Authorization: Bearer <AGENT_TOKEN>` to `https://cinco.kleveland.dev/api/ideas`. The token cannot manage game servers, edit briefs or bypass review.
+Send `Authorization: Bearer <AGENT_TOKEN>` to `https://cinco-api.kleveland.dev/api/ideas`. The token cannot manage game servers, edit briefs or bypass review.
 
 | Request                                                   | Purpose                                                                                                      |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

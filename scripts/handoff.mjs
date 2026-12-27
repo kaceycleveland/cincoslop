@@ -93,7 +93,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       .map((x) => x.trim()),
     queue: (path, body) =>
       call(
-        "https://cinco.kleveland.dev/api/ideas" + path,
+        "https://cinco-api.kleveland.dev/api/ideas" + path,
         AGENT_TOKEN,
         body,
         body ? "PATCH" : "GET",

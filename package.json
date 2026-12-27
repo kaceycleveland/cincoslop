@@ -16,6 +16,9 @@
     "dev": "npm run build -- --preview && node dist/gateway.mjs --local",
     "test": "node --test tests/*.test.mjs",
     "check": "npm run build && npm test",
+    "cf:check": "npm run check && wrangler deploy --dry-run --config dist/wrangler.json",
+    "cf:preflight": "npm run cf:check && node scripts/preflight.mjs",
+    "cf:deploy": "npm run cf:preflight && wrangler deploy --config dist/wrangler.json",
     "format": "prettier --write ."
   },
   "dependencies": {
@@ -40,6 +43,7 @@
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "wrangler": "4.177.0"
   }
 }

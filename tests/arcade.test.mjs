@@ -76,10 +76,10 @@ test(
       },
       stdio: ["ignore", "pipe", "inherit"],
     });
-    const root = "localhost:18341",
-      origin = "http://" + root;
+    const root = "api.cinco.localhost:18341",
+      origin = "http://cinco.localhost:18341";
     const slug = "orbit-bump",
-      game = slug + "." + root;
+      game = slug + ".cinco.localhost:18341";
     // Connect to loopback with an explicit Host header, even on CI without wildcard DNS.
     async function send(
       path,
@@ -149,11 +149,26 @@ test(
     );
     assert.equal((await send("/api/ideas", player)).code, 403);
     assert.equal((await send("/", admin, undefined, "evil." + root)).code, 404);
-    assert.equal((await send("/tls/allow?domain=" + game)).code, 200);
-    assert.equal((await send("/tls/allow?domain=evil." + root)).code, 404);
     assert.equal(
-      (await send("/", "", undefined, game)).to,
-      origin + "/play/" + slug,
+      (await send("/api/session", "", undefined, root, "http://" + game)).code,
+      401,
+    );
+    assert.equal(
+      (
+        await send(
+          "/api/session",
+          admin,
+          undefined,
+          root,
+          "https://untrusted.example",
+        )
+      ).code,
+      403,
+    );
+    assert.equal(
+      (await send("/api/dashboard", admin, undefined, root, "http://" + game))
+        .code,
+      403,
     );
     const idea = { title: "Going up", brief: "Race to the top." };
     assert.equal((await send("/api/ideas", admin, idea)).code, 201);
@@ -191,19 +206,30 @@ test(
     );
     assert.equal((await send(start, admin, {})).code, 200);
     async function join(cookie) {
-      const ticket = new URL((await send("/play/" + slug, cookie)).to).pathname;
-      const redeemed = await send(ticket, "", undefined, game);
-      assert.equal(redeemed.code, 302);
-      assert.equal((await send(ticket, "", undefined, game)).code, 403);
-      return redeemed.cookie;
+      assert.equal(
+        (await send("/api/session", cookie, undefined, root, "http://" + game))
+          .code,
+        200,
+      );
+      return cookie;
     }
     function connect(cookie) {
       const ws = new WebSocket("ws://127.0.0.1:18341/socket", {
-        headers: { host: game, cookie, origin: "http://" + game },
+        headers: { host: root, cookie, origin: "http://" + game },
       });
       sockets.push(ws);
       return ws;
     }
+    async function denied(cookie, source, host = root) {
+      const rejected = new WebSocket("ws://127.0.0.1:18341/socket", {
+        headers: { host, cookie, origin: source },
+      });
+      sockets.push(rejected);
+      await once(rejected, "error");
+    }
+    await denied("", "http://" + game);
+    await denied(admin, origin);
+    await denied(admin, "http://" + game, "unknown.cinco.localhost:18341");
     const first = await join(player);
     assert.equal(
       (await send("/api/maintenance", admin, { enabled: true })).code,
@@ -226,7 +252,11 @@ test(
     const [frame] = await once(ws, "message");
     assert.equal(JSON.parse(frame).players.length, 10);
     assert.equal((await send("/auth/logout", player, {})).code, 200);
-    assert.equal((await send("/app.js", first, undefined, game)).code, 302);
+    assert.equal(
+      (await send("/api/session", first, undefined, root, "http://" + game))
+        .code,
+      401,
+    );
     assert.equal((await once(ws, "close"))[0], 4001);
     assert.equal(
       (await send("/api/servers/" + slug + "/restart", admin, {})).code,

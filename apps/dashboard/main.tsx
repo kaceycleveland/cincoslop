@@ -1,3 +1,4 @@
+import { browserSites } from "../sites.ts";
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -24,13 +25,15 @@ import {
 import { stages, type Dashboard, type Idea, type Action } from "../shared.ts";
 import "./style.css";
 
+const { api } = browserSites();
 type Game = Dashboard["games"][number];
 async function request(url: string, body?: unknown, method = "POST") {
   const r = await fetch(
-    url,
+    api + url,
     body === undefined
-      ? {}
+      ? { credentials: "include" }
       : {
+          credentials: "include",
           method,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
@@ -61,7 +64,13 @@ function App() {
         fail("Could not reach Cinco. Check your connection."),
       );
     reload();
-    const interval = setInterval(reload, 7000);
+    const interval = setInterval(() => {
+      if (!document.hidden) reload();
+    }, 15000);
+    document.addEventListener("visibilitychange", onVisibility);
+    function onVisibility() {
+      if (!document.hidden) reload();
+    }
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") {
         show(undefined);
@@ -71,6 +80,7 @@ function App() {
     window.addEventListener("keydown", escape);
     return () => {
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("keydown", escape);
     };
   }, []);
@@ -181,8 +191,8 @@ function App() {
               </>
             ) : (
               <>
-                {local && <a href="/auth/login?role=player">Player</a>}
-                <a className="btn primary" href="/auth/login">
+                {local && <a href={api + "/auth/login?role=player"}>Player</a>}
+                <a className="btn primary" href={api + "/auth/login"}>
                   {local ? "Local admin" : "Sign in with Discord"}
                   <ArrowUpRight />
                 </a>
@@ -227,7 +237,9 @@ function App() {
                 <article key={g.slug}>
                   <div
                     className="cover"
-                    style={{ backgroundImage: "url(/" + g.slug + ".svg)" }}
+                    style={{
+                      backgroundImage: "url(/dashboard/" + g.slug + ".svg)",
+                    }}
                   >
                     {badge(g)}
                     <div className="poster" aria-hidden>
@@ -264,7 +276,7 @@ function App() {
                         g.players >= g.maxPlayers ? (
                           <button disabled>Lobby full</button>
                         ) : (
-                          <a className="btn primary" href={"/play/" + g.slug}>
+                          <a className="btn primary" href={g.url}>
                             <Play fill="currentColor" />
                             {user
                               ? "Play now"
