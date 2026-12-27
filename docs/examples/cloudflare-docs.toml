@@ -1,4 +1,0 @@
-# Optional Codex configuration for contributors. No account or token needed.
-[mcp_servers.cloudflare-docs]
-url = "https://docs.mcp.cloudflare.com/mcp"
-enabled_tools = ["search_cloudflare_documentation"]
