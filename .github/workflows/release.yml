@@ -1,0 +1,44 @@
+name: Publish release
+# The VM updates itself from main. Once it serves this release, publish the
+# matching browser build to Cloudflare.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: # Keep in step with deploy/release-id.sh
+      - Dockerfile
+      - .dockerignore
+      - apps/**
+      - compose.yaml
+      - games/**
+      - package-lock.json
+      - package.json
+      - packages/**
+      - scripts/build.mjs
+      - scripts/cloudflare.mjs
+      - tsconfig.json
+      - wrangler.template.json
+permissions:
+  contents: read
+concurrency: cinco-release
+jobs:
+  publish:
+    if: vars.CINCO_RELEASE == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/await-release.mjs "$(bash deploy/release-id.sh HEAD)"
+      - run: npm run cf:deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

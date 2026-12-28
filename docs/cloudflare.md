@@ -24,7 +24,7 @@ The release operator manages Cloudflare hosting, DNS, TLS and the Tunnel. Game d
 
 1. Complete the [VM setup](vm.md) through the API health check. Verify the proxied `cinco-api` CNAME targets the tunnel. Leave the dashboard and game names free of conflicting records.
 2. On a trusted release machine use Node 24 and `npm ci`. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the release environment. Scope the token to the selected account and `kleveland.dev`. Grant Workers Scripts Edit, Workers Routes Edit, Zone Read and DNS Read for [Worker deployment](https://developers.cloudflare.com/workers/authorization/workers/) and inventory checks. Keep this token outside the VM, public build, PR jobs and Git.
-3. Run the appropriate command below from the repository root.
+3. Run the appropriate command below from the repository root. The [release workflow](agents.md) can do this after each VM update. Keep its token in the `production` environment, limited to `main`.
 
 | Command                | Effect                                                                                                      |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------- |

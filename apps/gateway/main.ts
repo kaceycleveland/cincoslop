@@ -1,7 +1,5 @@
 import express from "express";
 import { createServer } from "node:http";
-import { mkdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   auth,
@@ -22,17 +20,14 @@ import {
 } from "./servers.ts";
 import { catalog, findGame } from "../config.ts";
 import { ideas, queue, repo } from "./queue.ts";
+import { db } from "./db.ts";
 
 const app = express();
 app.disable("x-powered-by");
-mkdirSync("data", { recursive: true });
-const db = new DatabaseSync(
-  local ? process.env.LOCAL_DB || "data/local.sqlite" : "data/cinco.sqlite",
-);
-db.exec("PRAGMA journal_mode=WAL");
-db.exec("CREATE TABLE IF NOT EXISTS maintenance (enabled INTEGER PRIMARY KEY)");
-let maintenance = !!db.prepare("SELECT enabled FROM maintenance").get();
+const readMaintenance = db.prepare("SELECT enabled FROM maintenance");
+const underMaintenance = () => !!readMaintenance.get();
 const live = new Set<WebSocket>();
+const release = process.env.RELEASE || "dev";
 const assets = express.static("dist/public");
 const agentToken = process.env.AGENT_TOKEN;
 if (agentToken && agentToken.length < 32) throw Error("AGENT_TOKEN too short");
@@ -46,7 +41,7 @@ app.use((req, res, next) => {
       (local ? "http://" + apiHost + " ws://" + apiHost : "'self'") +
       "; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   });
-  if (req.path === "/health") return res.json({ ok: true });
+  if (req.path === "/health") return res.json({ ok: true, release });
   const source = req.headers.origin;
   if (local && req.headers.host === "localhost:" + port) {
     if (req.path === "/auth/login")
@@ -110,7 +105,7 @@ app.get("/api/dashboard", async (req, res) => {
   res.json({
     games,
     local,
-    maintenance,
+    maintenance: underMaintenance(),
     user: user ? { name: user.name, admin: user.admin } : null,
     ...(user?.admin
       ? {
@@ -139,8 +134,7 @@ app.post("/api/maintenance", (req, res) => {
       ? "INSERT OR IGNORE INTO maintenance VALUES(1)"
       : "DELETE FROM maintenance",
   );
-  maintenance = req.body.enabled;
-  if (maintenance)
+  if (req.body.enabled)
     for (const socket of live) socket.close(4005, "Arcade under maintenance");
   res.sendStatus(200);
 });
@@ -174,7 +168,8 @@ server.on("upgrade", (req, socket, head) => {
     return socket.destroy();
   sockets.handleUpgrade(req, socket, head, (client) => {
     if (!user.admin) {
-      if (maintenance) return client.close(4005, "Arcade under maintenance");
+      if (underMaintenance())
+        return client.close(4005, "Arcade under maintenance");
       live.add(client);
       client.on("close", () => live.delete(client));
     }
@@ -190,7 +185,10 @@ server.on("upgrade", (req, socket, head) => {
     let sent = 0;
     const timer = setInterval(() => {
       sent = 0;
-      if (user.expires <= Date.now()) client.close(4001, "Sign in again");
+      // Another gateway may have handled the sign-out or maintenance switch.
+      if (!identity(req)) client.close(4001, "Sign in again");
+      else if (!user.admin && underMaintenance())
+        client.close(4005, "Arcade under maintenance");
     }, 1000);
     client.on("message", (data) => {
       if (++sent > 60) return client.close(4008, "Too many inputs");
@@ -217,3 +215,18 @@ server.on("upgrade", (req, socket, head) => {
 server.listen(port, local ? "127.0.0.1" : "0.0.0.0", () =>
   console.log("Cinco listening at " + origin()),
 );
+if (!local) {
+  // During an update the replacement is already serving. Refuse new
+  // connections but let current rounds finish through this gateway.
+  let draining = false;
+  process.on("SIGTERM", () => {
+    if (draining) return;
+    draining = true;
+    server.close(() => process.exit());
+    setTimeout(() => {
+      for (const client of sockets.clients)
+        client.close(4000, "Cinco updated. Rejoin to continue.");
+      setTimeout(() => process.exit(), 2000);
+    }, 600000);
+  });
+}

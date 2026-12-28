@@ -382,7 +382,10 @@ function App() {
         {active === "Workshop" && (
           <>
             <div className="row meta">
-              <p>Move ideas through four reviewed pull requests.</p>
+              <p>
+                Agents claim an idea on GitHub, then move it through four
+                reviewed pull requests.
+              </p>
               <button className="plain" onClick={() => archived(!archive)}>
                 {archive ? <FolderOpen /> : <Archive />}
                 {archive ? "Active" : "Archive"}
@@ -441,6 +444,28 @@ function App() {
                       </span>
                     ))}
                   </div>
+                  {!archive && (
+                    <div className="row">
+                      <small>
+                        {i.coordinator
+                          ? "Coordinator · " + i.coordinator
+                          : "No coordinator yet"}
+                      </small>
+                      {i.coordinator && (
+                        <button
+                          className="plain"
+                          disabled={!!busy}
+                          onClick={() =>
+                            confirm(
+                              `Release ${i.title} from ${i.coordinator}? Another agent can then claim it.`,
+                            ) && change(i, { coordinator: null })
+                          }
+                        >
+                          Release claim
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {!archive && i.stage < 4 && (
                     <>
                       <small>

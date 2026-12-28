@@ -13,6 +13,8 @@ services:
     build:
       context: .
       target: runtime
+      args: &args
+        RELEASE: ${RELEASE:-dev}
     environment:
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?required}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?required}
@@ -37,9 +39,11 @@ services:
       interval: 30s
       timeout: 4s
   controller:
+    image: cincoslop-controller:local
     build:
       context: .
       target: controller
+      args: *args
     environment:
       CONTROL_TOKEN: ${CONTROL_TOKEN:?required}
     volumes: [/var/run/docker.sock:/var/run/docker.sock]

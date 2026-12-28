@@ -36,6 +36,22 @@ test("Review requires a matching merged PR and independent approval of current h
   ]) {
     assert.equal(await reviewed(item, mock(votes)), false);
   }
+  const lead = { ...review, user: { id: 7, login: "Lead" } };
+  const led = (votes) =>
+    verify({ ...item, coordinator: "lead" }, mock(votes), [
+      "author",
+      "reviewer",
+      "lead",
+    ]);
+  assert.equal(await led([review]), false, "coordinator has not signed off");
+  assert.equal(await led([review, lead]), true);
+  assert.equal(
+    await led([review, { ...lead, state: "CHANGES_REQUESTED" }]),
+    false,
+  );
+  pr.user.login = "lead";
+  assert.equal(await led([review]), true, "coordinator authored it");
+  pr.user.login = "author";
   pr.merged = false;
   assert.equal(await reviewed(item, mock([review])), false);
 });
@@ -70,6 +86,7 @@ test(
         ...process.env,
         NODE_ENV: "test",
         AGENT_TOKEN: token,
+        AGENT_LOGINS: "builder,reviewer",
         LOCAL_DB: ":memory:",
         PORT: "18341",
         LOCAL_GAME_PORT: "19420",
@@ -191,17 +208,32 @@ test(
       ).code,
       403,
     );
-    assert.equal(
-      (await send("/api/ideas/1", "", { version: 1, pr: 42 }, root, "", agent))
-        .code,
-      200,
-    );
+    const patch = async (body, auth = agent) =>
+      (
+        await send(
+          "/api/ideas/1",
+          auth ? "" : admin,
+          body,
+          root,
+          auth ? "" : origin,
+          auth,
+        )
+      ).code;
+    const claim = { version: 1, coordinator: "builder", cursor: 9 };
+    assert.equal(await patch({ ...claim, coordinator: "stranger" }), 409);
+    assert.equal(await patch({ version: 1, coordinator: null }), 403);
+    assert.equal(await patch(claim), 200);
+    assert.equal(await patch({ version: 2, coordinator: null }, ""), 200);
+    const [released] = (await send("/api/ideas", admin)).json();
+    assert.equal(released.coordinator, null);
+    assert.equal(released.cursor, 9);
+    assert.equal(await patch({ version: 3, pr: 42 }), 200);
     assert.equal(
       (await send("/api/ideas/1", admin, { version: 1, archived: true })).code,
       409,
     );
     assert.equal(
-      (await send("/api/ideas/1", admin, { version: 2, archived: true })).code,
+      (await send("/api/ideas/1", admin, { version: 4, archived: true })).code,
       200,
     );
     assert.equal((await send(start, admin, {})).code, 200);

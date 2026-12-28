@@ -22,6 +22,17 @@ const change = z.union([
   z
     .object({
       version,
+      coordinator: z
+        .string()
+        .toLowerCase()
+        .regex(/^[a-z0-9-]{1,39}(\[bot\])?$/)
+        .nullable(),
+      cursor: z.number().int().positive().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      version,
       pr: z.number().int().positive().max(99999999).nullable(),
     })
     .strict(),
@@ -69,16 +80,27 @@ export async function reviewed(idea: Idea, request = fetch, allowed = agents) {
       review.state !== "COMMENTED"
     )
       votes.set(
-        review.user.id,
+        review.user.login.toLowerCase(),
         review.state === "APPROVED" && review.commit_id === pr.head.sha,
       );
   }
+  // The coordinator has the final say, as author or by approving this commit.
+  const lead = idea.coordinator;
+  if (lead && pr.user.login.toLowerCase() !== lead && !votes.get(lead))
+    return false;
   return [...votes.values()].includes(true);
 }
 export function queue(db: DatabaseSync) {
   db.exec(
     `CREATE TABLE IF NOT EXISTS ideas(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,brief TEXT,stage INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,pr INTEGER,version INTEGER DEFAULT 1,history TEXT DEFAULT '[]' )`,
   );
+  const columns = db.prepare("PRAGMA table_info(ideas)").all();
+  for (const [name, type] of [
+    ["coordinator", "TEXT"],
+    ["cursor", "INTEGER DEFAULT 0"],
+  ])
+    if (!columns.some((c) => c.name === name))
+      db.exec(`ALTER TABLE ideas ADD COLUMN ${name} ${type}`);
   const router = Router();
   router.get("/", (_, res) => res.json(ideas(db)));
   router.post("/", (req, res) => {
@@ -98,8 +120,19 @@ export function queue(db: DatabaseSync) {
     const data = change.safeParse(req.body);
     if (!data.success) return res.sendStatus(400);
     const c = data.data;
-    if (res.locals.agent && !(("pr" in c && c.pr) || "advance" in c))
+    if (
+      res.locals.agent &&
+      !(
+        ("pr" in c && c.pr) ||
+        "advance" in c ||
+        ("coordinator" in c && c.cursor)
+      )
+    )
       return res.sendStatus(403);
+    if ("coordinator" in c && c.coordinator && !agents.includes(c.coordinator))
+      return res
+        .status(409)
+        .json({ error: "The coordinator must be in AGENT_LOGINS." });
     const item = db
       .prepare("SELECT * FROM ideas WHERE id=?")
       .get(req.params.id) as unknown as Idea;
@@ -114,6 +147,10 @@ export function queue(db: DatabaseSync) {
       item.pr = null;
     }
     if ("archived" in c) item.archived = Number(c.archived);
+    if ("coordinator" in c) {
+      item.coordinator = c.coordinator;
+      item.cursor = Math.max(item.cursor, c.cursor || 0);
+    }
     if ("pr" in c) {
       if (item.stage >= 4 || (res.locals.agent && item.pr))
         return res.sendStatus(409);
@@ -121,31 +158,23 @@ export function queue(db: DatabaseSync) {
     }
     if ("advance" in c) {
       if (agents.length < 2)
-        return res
-          .status(409)
-          .json({
-            error: "Configure at least two agent logins in AGENT_LOGINS.",
-          });
+        return res.status(409).json({
+          error: "Configure at least two agent logins in AGENT_LOGINS.",
+        });
       if (!repo || !item.pr || item.stage >= 4)
-        return res
-          .status(409)
-          .json({
-            error: "Connect a repository and attach the stage PR first.",
-          });
+        return res.status(409).json({
+          error: "Connect a repository and attach the stage PR first.",
+        });
       try {
         if (!(await reviewed(item)))
-          return res
-            .status(409)
-            .json({
-              error:
-                "Check agent logins, PR title, merge to main and independent approval of the latest commit.",
-            });
-      } catch {
-        return res
-          .status(502)
-          .json({
-            error: "Cannot read this PR. Check its number and GitHub access.",
+          return res.status(409).json({
+            error:
+              "Check agent logins, PR title, merge to main, independent approval of the latest commit and coordinator sign-off.",
           });
+      } catch {
+        return res.status(502).json({
+          error: "Cannot read this PR. Check its number and GitHub access.",
+        });
       }
       item.history = JSON.stringify([...JSON.parse(item.history), item.pr]);
       item.pr = null;
@@ -153,7 +182,7 @@ export function queue(db: DatabaseSync) {
     }
     const result = db
       .prepare(
-        "UPDATE ideas SET title=?,brief=?,stage=?,archived=?,pr=?,version=version+1,history=? WHERE id=? AND version=?",
+        "UPDATE ideas SET title=?,brief=?,stage=?,archived=?,pr=?,coordinator=?,cursor=?,version=version+1,history=? WHERE id=? AND version=?",
       )
       .run(
         item.title,
@@ -161,6 +190,8 @@ export function queue(db: DatabaseSync) {
         item.stage,
         item.archived,
         item.pr,
+        item.coordinator,
+        item.cursor,
         item.history,
         item.id,
         c.version,

@@ -1,8 +1,9 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { parseCookie } from "cookie";
 import type { Express, Response } from "express";
 import type { IncomingMessage } from "node:http";
 import { local } from "./servers.ts";
+import { db } from "./db.ts";
 import { sites } from "../sites.ts";
 import { catalog, required, findGame } from "../config.ts";
 
@@ -31,22 +32,36 @@ const options = {
 } as const;
 const callback = api + "/auth/callback";
 type User = { id: string; name: string; admin: boolean; expires: number };
-const sessions = new Map<string, User>();
-const states = new Map<string, { slug: string; expires: number }>();
+// Persist only token hashes so sign-ins survive an update without the database
+// holding usable cookies.
+const hash = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+const saveSession = db.prepare("INSERT INTO sessions VALUES(?,?,?,?)");
+const findSession = db.prepare("SELECT * FROM sessions WHERE token=?");
+const dropSession = db.prepare("DELETE FROM sessions WHERE token=?");
+const saveState = db.prepare("INSERT INTO states VALUES(?,?,?)");
+const takeState = db.prepare("DELETE FROM states WHERE token=? RETURNING *");
 setInterval(() => {
-  for (const map of [sessions, states])
-    for (const [k, v] of map) if (v.expires <= Date.now()) map.delete(k);
+  for (const table of ["sessions", "states"])
+    db.prepare(`DELETE FROM ${table} WHERE expires<=?`).run(Date.now());
 }, 60000).unref();
 function establish(res: Response, user: User) {
   const token = random();
-  sessions.set(token, user);
+  saveSession.run(hash(token), user.id, user.name, user.expires);
   res.cookie(cookie, token, { ...options, maxAge: user.expires - Date.now() });
 }
-export function identity(req: IncomingMessage) {
-  const token = parseCookie(req.headers.cookie || "")[cookie];
-  if (!token) return undefined;
-  const user = sessions.get(token);
-  if (user && user.expires > Date.now()) return user;
+const sessionToken = (req: IncomingMessage) =>
+  hash(parseCookie(req.headers.cookie || "")[cookie] || "");
+export function identity(req: IncomingMessage): User | undefined {
+  const row = findSession.get(sessionToken(req)) as unknown as
+    Omit<User, "admin"> | undefined;
+  if (row && row.expires > Date.now())
+    return {
+      id: row.id,
+      name: row.name,
+      expires: row.expires,
+      admin: admins.includes(row.id),
+    };
 }
 export function auth(app: Express) {
   app.get("/auth/login", (req, res) => {
@@ -62,7 +77,7 @@ export function auth(app: Express) {
       return res.redirect(origin(slug));
     }
     const state = random();
-    states.set(state, { slug, expires: Date.now() + 300000 });
+    saveState.run(hash(state), slug, Date.now() + 300000);
     res.cookie(cookie + "-state", state, { ...options, maxAge: 300000 });
     const params = new URLSearchParams({
       client_id: id,
@@ -82,8 +97,8 @@ export function auth(app: Express) {
       parseCookie(req.headers.cookie || "")[cookie + "-state"] !== state
     )
       return res.sendStatus(403);
-    const request = states.get(state);
-    states.delete(state);
+    const request = takeState.get(hash(state)) as unknown as
+      { slug: string; expires: number } | undefined;
     res.clearCookie(cookie + "-state", options);
     if (!request || request.expires < Date.now()) return res.sendStatus(403);
     try {
@@ -126,8 +141,7 @@ export function auth(app: Express) {
     }
   });
   app.post("/auth/logout", (req, res) => {
-    const user = identity(req);
-    if (user) user.expires = 0;
+    dropSession.run(sessionToken(req));
     res.clearCookie(cookie, options).sendStatus(200);
   });
 }

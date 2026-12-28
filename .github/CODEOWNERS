@@ -1,0 +1,7 @@
+# Everything that runs in production needs a human. Agents may review and merge
+# plans, prototypes and tests among themselves. Enforced only while main is
+# protected with "Require review from Code Owners".
+* @kaceycleveland
+/plans/
+/prototypes/
+/tests/

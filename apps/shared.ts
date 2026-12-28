@@ -22,6 +22,8 @@ export interface Idea {
   archived: number;
   pr: number | null;
   version: number;
+  coordinator: string | null;
+  cursor: number;
   history: string;
 }
 export type Action = "start" | "stop" | "restart" | "status";
