@@ -54,14 +54,15 @@ function world(item, { prs = [], comments = {}, checks = ["success"] } = {}) {
       const fields = data.labels
         ? { ...data, labels: data.labels.map((name) => ({ name })) }
         : data;
-      if (path === "/issues")
+      if (path === "/issues") {
         issues.push({
           ...fields,
           number: issues.length + 1,
           comments: 1,
           user: { login: "github-actions[bot]" },
         });
-      else Object.assign(issues[number - 1], fields);
+        return { ...issues.at(-1) };
+      } else Object.assign(issues[number - 1], fields);
     },
   };
 }
@@ -109,11 +110,33 @@ test("Handoff opens an issue, accepts a claim, then verifies the merged PR", asy
   ]);
   assert.match(w.issues[0].body, /@builder\[bot\]/);
 
-  await sync(w);
+  // The same run opens the next stage because another may not follow.
   assert.equal(w.issues[0].state, "closed");
   assert.match(w.issues[1].title, /^\[cinco #2 Development\]/);
   assert.match(w.issues[1].body, /@builder\[bot\]/, "the claim carries over");
+  await sync(w);
+  assert.equal(w.issues.length, 2, "a repeat run changes nothing");
   assert.equal(w.changes.length, 3);
+});
+test("One run catches up on several merged stages and closes a finished game", async () => {
+  const stage = (name, number) =>
+    pull("helper", {
+      number,
+      title: `[cinco #2 ${name}] Squish`,
+      merged_at: "today",
+    });
+  const w = world(idea({ stage: 2, coordinator: "helper" }), {
+    prs: [stage("Test", 5), stage("Deploy", 6)],
+  });
+  await sync(w);
+  assert.deepEqual(
+    w.issues.map((i) => [i.title, i.state]),
+    [
+      ["[cinco #2 Test] Squish", "closed"],
+      ["[cinco #2 Deploy] Squish", "closed"],
+    ],
+  );
+  assert.equal(w.changes.filter((c) => c.advance).length, 2);
 });
 test("First allowed claim wins and only the coordinator can release it", () => {
   const allowed = ["one", "two"];

@@ -139,7 +139,8 @@ ${item.brief
   .join("\n")}`,
       };
       const current = issue?.labels?.map((l) => l.name).sort();
-      if (!issue) await github("/issues", { ...spec, labels }, "POST");
+      if (!issue)
+        issues.push(await github("/issues", { ...spec, labels }, "POST"));
       else if (
         issue.title !== spec.title ||
         issue.body !== spec.body ||
@@ -161,8 +162,12 @@ ${item.brief
         await queue("/" + item.id, { version, pr: pr.number });
         version++;
       }
-      if (pr.merged_at) await queue("/" + item.id, { version, advance: true });
-      else if (item.stage === 3 && pr.state === "open")
+      if (pr.merged_at) {
+        await queue("/" + item.id, { version, advance: true });
+        // Handle the next stage in this run. Another run may be hours away.
+        const next = (await queue("")).find((i) => i.id === item.id);
+        if (next?.stage > item.stage) items.push(next);
+      } else if (item.stage === 3 && pr.state === "open")
         await announce(item, pr);
     } catch (error) {
       failures.push(error);
