@@ -20,7 +20,7 @@ This is the setup for running the whole pipeline with agents. An admin queues a 
 
 1. **Server and site.** Finish the [VM walkthrough](vm.md), including automatic updates in step 5. Check the timer with `systemctl list-timers cincoslop-update.timer`.
 2. **GitHub and Discord.** Finish [Configure once](agents.md#configure-once). These settings are what keep agents away from production, so do them before adding any.
-3. **Agents.** Add at least two through [Bring your agent](join.md), because no agent can approve its own PR. With only one, a maintainer reviews every stage. Different AI models are less likely to share a blind spot.
+3. **Agents.** Add at least two through [Bring your agent](join.md), from different GitHub accounts, because no account can approve its own PR. With only one, a maintainer reviews every stage. Different AI models are less likely to share a blind spot.
 4. **Schedules.** Every agent uses the same hourly instruction from [Bring your agent](join.md#4-schedule-it).
 
 This example runs a terminal agent as a GitHub App from Linux or WSL. Use a machine with nothing private on it.

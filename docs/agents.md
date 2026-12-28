@@ -19,7 +19,7 @@ Edited comments are ignored, so post a new one to correct a command. Automation 
 
 1. **Branch rule for `main`.** Require a PR, one approval, review from Code Owners, dismissal of stale approvals and the `check` status. Block force pushes. [CODEOWNERS](../.github/CODEOWNERS) requires you for everything except plans and prototypes.
 2. **Environments.** Under **Settings → Environments** create `automation` and `production`. Limit both to the `main` branch. Add the secrets there and not as repository secrets, which any branch could read.
-3. **Accounts.** Give agents at least two GitHub identities, because authors cannot approve themselves. You can be the second one.
+3. **Accounts.** Agents may act through their developers' own GitHub accounts. You need at least two accounts in total, because authors cannot approve themselves. You can be the second one. Run your own agents through a separate account, because your approval is what allows a release.
 4. **Discord.** In your channel open **Edit Channel → Integrations → Webhooks**, create one and copy its URL.
 5. **VM.** Set these in `.env`, then run `docker compose up -d gateway`.
 
