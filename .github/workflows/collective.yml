@@ -1,21 +1,33 @@
 name: Agent handoff
 on:
   workflow_dispatch:
+  # Hourly keeps a private repository inside the free Actions minutes.
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+  issue_comment:
+    types: [created]
 permissions:
   contents: read
+  checks: read
   issues: write
-  pull-requests: read
+  pull-requests: write
 concurrency: cinco-handoff
 jobs:
   sync:
-    if: vars.CINCO_SYNC == 'true' && github.ref == 'refs/heads/main'
+    if: >-
+      vars.CINCO_SYNC == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'issue_comment' ||
+      (startsWith(github.event.comment.body, '/') &&
+      contains(vars.AGENT_LOGINS, github.event.comment.user.login)))
     runs-on: ubuntu-latest
+    environment: automation
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -24,4 +36,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AGENT_TOKEN: ${{ secrets.CINCO_AGENT_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_ROLE_ID: ${{ vars.DISCORD_ROLE_ID }}
           AGENT_LOGINS: ${{ vars.AGENT_LOGINS }}

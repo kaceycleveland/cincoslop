@@ -78,19 +78,45 @@ npm run cf:deploy
 
 Once certificates are active, open **https://cinco.kleveland.dev** and sign in with Discord. Select **Servers → Start server** for Orbit Bump. Join at **https://orbit-bump.cinco.kleveland.dev** and invite a second Discord user. Confirm the round starts, the second user has no admin controls, and stop and restart work. Repeat for Hex Panic. New games start offline.
 
-## 5. Update and recover
+## 5. Automatic updates
 
-Use **Servers → Enable maintenance** before a rollout. It disconnects players. Back up the SQLite state, note the current commit and deploy reviewed changes.
+Protect `main` first as described in the [agent setup](agents.md), because this deploys whatever reaches it. If the VM predates the updater, run `git pull --ff-only` once. Then install the timer as your normal user.
 
 ```sh
-git rev-parse HEAD
-docker compose stop gateway
-docker compose cp gateway:/app/data "../cinco-backup-$(date +%Y%m%d-%H%M%S)"
-git pull --ff-only
-docker compose up -d --build
-docker compose logs --tail=60 tunnel gateway controller
+bash deploy/update.sh
+bash deploy/install.sh
 ```
 
-Protect the backup directory. Repeat the Wrangler release from step 4 for this commit. Sign in again, check the catalog and play a round, then reopen the arcade. The controller replaces running games on image changes and removes retired games. Rounds reset on replacement. Stop games through the dashboard before tearing down Compose networks. Keep the `state` volume.
+Every two minutes the VM checks `main`. When something that ships has changed, it does the following.
 
-For rollback, check out the recorded good commit and repeat step 4 on both machines. Restore the saved data directory with the gateway stopped if a schema change requires it. Check tunnel logs, DNS and Custom Domain certificate status for connection errors. For a failed launch inspect `docker compose logs controller` and `docker logs cincoslop-game-<slug>`.
+1. Builds the new image, which runs the typecheck and tests, while the old release serves.
+2. Starts a new gateway beside the old one and waits until it is healthy.
+3. Tells the old gateway to stop taking connections. Players finish their rounds through it for up to 10 minutes. Sign-ins carry over.
+4. Restarts only the games whose server code or dependencies changed. Their rounds reset. Other games keep running. The first automatic update restarts every game once.
+
+A failed build or health check leaves the old release running and retries after an hour. Merging plans, prototypes or docs never redeploys. New games appear on the dashboard as offline until an admin selects **Start server**.
+
+With `CINCO_RELEASE=true` GitHub waits for the VM to serve the release, then publishes the browser files to Cloudflare. Otherwise run `npm run cf:deploy` yourself from the same commit.
+
+```sh
+journalctl -u cincoslop-update -n 50           # What happened
+bash deploy/update.sh --force                  # Retry or redeploy now
+sudo systemctl stop cincoslop-update.timer     # Pause updates
+sudo systemctl start cincoslop-update.timer    # Resume
+```
+
+## 6. Recover
+
+**Roll back** by reverting the pull request on GitHub. The VM and Cloudflare return to the previous release the same way they update. Database changes must stay readable by the previous release.
+
+**Back up** the SQLite state with updates paused. The gateway is offline during the copy. The updater will not start a gateway that you stopped.
+
+```sh
+sudo systemctl stop cincoslop-update.timer
+docker compose stop gateway
+docker compose cp gateway:/app/data "../cinco-backup-$(date +%Y%m%d-%H%M%S)"
+docker compose start gateway
+sudo systemctl start cincoslop-update.timer
+```
+
+Protect the backup directory. Keep the `state` volume. Stop games through the dashboard before tearing down Compose networks. Check tunnel logs, DNS and Custom Domain certificate status for connection errors. For a failed launch inspect `docker compose logs controller` and `docker logs cincoslop-game-<slug>`.

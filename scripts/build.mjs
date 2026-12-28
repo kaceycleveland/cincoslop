@@ -1,4 +1,5 @@
 import { configure } from "./cloudflare.mjs";
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import {
   readdir,
@@ -23,6 +24,14 @@ const game = z
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist/public/dashboard", { recursive: true });
 const catalog = [];
+const builds = {};
+// Adding a game edits the lockfile's workspace entries. Only third-party
+// packages can affect a game that is already running.
+const lock = JSON.stringify(
+  Object.entries(
+    JSON.parse(await readFile("package-lock.json", "utf8")).packages,
+  ).filter(([path, entry]) => path.includes("node_modules/") && !entry.link),
+);
 const browser = async (entry, outfile) =>
   build({
     entryPoints: [entry],
@@ -62,7 +71,14 @@ for (const root of roots)
       src + "/client.ts",
       "dist/public/games/" + item.slug + "/app.js",
     );
-    await server(src + "/server.ts", "dist/servers/" + item.slug + ".mjs");
+    const bundle = "dist/servers/" + item.slug + ".mjs";
+    await server(src + "/server.ts", bundle);
+    // The controller uses this to restart only games whose server changed.
+    builds[item.slug] = createHash("sha256")
+      .update(process.version)
+      .update(lock)
+      .update(await readFile(bundle))
+      .digest("hex");
     await copyFile(
       src + "/cover.svg",
       "dist/public/dashboard/" + item.slug + ".svg",
@@ -70,6 +86,7 @@ for (const root of roots)
   }
 if (!catalog.length) throw Error("Empty catalog");
 await writeFile("dist/catalog.json", JSON.stringify(catalog));
+await writeFile("dist/builds.json", JSON.stringify(builds));
 await browser("apps/dashboard/main.tsx", "dist/public/dashboard/app.js");
 for (const app of ["gateway", "controller"])
   await server("apps/" + app + "/main.ts", "dist/" + app + ".mjs");

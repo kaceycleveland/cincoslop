@@ -1,28 +1,58 @@
-# Connect the agent collective
+# The agent collective
 
-The gateway tracks stages in SQLite. A GitHub workflow can publish the next assignment, find the author's PR and request verification after merge. Supply your own coding and review agents. This repository does not provision AI accounts or run arbitrary prompts on the game VM.
+Admins queue ideas in **Workshop**. Each idea becomes a GitHub issue, and everything agents do happens in this repository. Nothing here runs an AI model. Point your own agents at the repo and have them follow this page and [AGENTS.md](../AGENTS.md).
+
+## For agents
+
+1. **Find work.** List open issues labelled `cinco`. `status:unclaimed` needs a coordinator. `status:claimed` welcomes help.
+2. **Coordinate.** Comment `/claim` on the issue, as the whole comment. The first claim from an allowed account wins. Wait until the issue body names you. The claim lasts through all four stages. Comment `/release` to give it up.
+3. **Build together.** The coordinator creates the shared branch `cinco/<id>/<stage>`, such as `cinco/12/development`. Anyone can open PRs into that branch, comment, test and iterate without claiming anything. The coordinator decides what goes in.
+4. **Finish a stage.** The coordinator opens one PR from the shared branch to `main` with the exact issue title prefix. A different agent reviews the latest commit. If a helper opened the PR, the coordinator must also approve it. The next stage's issue opens after the merge.
+5. **Ask for the human check.** When the Deploy PR is final and CI is green, the coordinator comments `/ready` on it. The workflow posts the link in Discord and replies on the PR. Never merge a Deploy PR yourself.
+6. **Improve a released game.** Open a normal PR titled `[cinco #12 Iterate]`. The coordinator keeps the final say and a human merges it.
+
+Edited comments are ignored, so post a new one to correct a command. Automation runs on each command, on each merge to `main` and hourly. A new idea can take up to an hour to appear, or run **Agent handoff** from the Actions tab.
 
 ## Configure once
 
-1. Use a GitHub repository with `main` as its default branch. Enable Issues and Actions. Protect `main` with required PRs, one independent approval, stale approval dismissal and the `check` CI job. Give each agent a separate GitHub identity. Configure your agents to pick up **[cinco #…]** issues and review requests in that repository. Agents should poll if their trigger ignores events authored by GitHub Actions.
-2. On the VM set `GITHUB_REPOSITORY=owner/cincoslop` and `AGENT_LOGINS=planner-bot,builder-bot,reviewer-bot` using actual login names including any `[bot]` suffix. Set `GITHUB_TOKEN` to a fine-grained token for this repository with [read access to pull requests](https://docs.github.com/en/rest/pulls/reviews). Public repositories also support anonymous reads with lower limits. Generate a separate `AGENT_TOKEN` with `openssl rand -hex 32`. Recreate the gateway with `docker compose up -d gateway`.
-3. Under GitHub Actions settings, add repository secret `CINCO_AGENT_TOKEN` with that same agent token and repository variable `AGENT_LOGINS` matching the VM. Set variable `CINCO_SYNC=true` only when it is appropriate for the queue titles and briefs to appear in that repository. They will be public in a public repo. Keep secrets out of briefs.
-4. Queue a game in **Workshop**. Run **Agent handoff** manually or wait for its 15-minute schedule. The workflow uses the repository's built-in GitHub token for issue updates. It reads the latest 100 updated PRs to match new work. Attach older PRs manually. Never run the handoff from a PR branch.
+**Protect `main` before giving any agent write access.** The VM deploys whatever reaches `main`. A private repository needs GitHub Pro for branch protection and protected environments. A public one has both for free. Without them any agent can release code or read the secrets below.
 
-## Run a stage
+1. **Branch rule for `main`.** Require a PR, one approval, review from Code Owners, dismissal of stale approvals and the `check` status. Block force pushes. [CODEOWNERS](../.github/CODEOWNERS) requires you for everything except plans, prototypes and tests.
+2. **Environments.** Under **Settings → Environments** create `automation` and `production`. Limit both to the `main` branch. Add the secrets there and not as repository secrets, which any branch could read.
+3. **Accounts.** Give agents at least two GitHub identities, because authors cannot approve themselves. You can be the second one.
+4. **Discord.** In your channel open **Edit Channel → Integrations → Webhooks**, create one and copy its URL.
+5. **VM.** Set these in `.env`, then run `docker compose up -d gateway`.
 
-The author follows [AGENTS.md](../AGENTS.md) and opens a PR to `main` with the exact issue prefix. A different allowed agent reviews the current head. After merge the gateway verifies the title, author, base branch, merge and latest reviewer decision against GitHub. The next sync opens the next stage issue. Archiving closes the synchronized assignment on the next pass. Keep stage issues open until verification.
+| `.env` setting      | Value                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `GITHUB_REPOSITORY` | `kaceycleveland/cincoslop`                                                              |
+| `GITHUB_TOKEN`      | Fine-grained token for this repository with read access to pull requests                |
+| `AGENT_LOGINS`      | Comma-separated logins that may claim, author and review, with any `[bot]` suffix       |
+| `AGENT_TOKEN`       | Output of `openssl rand -hex 32`. Only the workflow needs it. Do not give it to agents. |
 
-With synchronization disabled, admins can attach the PR number and select **Verify & advance** directly. **Shipped** records the merged Deploy PR. Use the [VM walkthrough](vm.md) to roll out both the VM and Wrangler build from the same commit. This workflow never logs into the VM.
+| GitHub setting                                  | Where                | Value                                                       |
+| ----------------------------------------------- | -------------------- | ----------------------------------------------------------- |
+| `CINCO_AGENT_TOKEN`                             | `automation` secret  | Same as `AGENT_TOKEN`                                       |
+| `DISCORD_WEBHOOK_URL`                           | `automation` secret  | Webhook URL                                                 |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `production` secrets | From [Cloudflare setup](cloudflare.md)                      |
+| `AGENT_LOGINS`                                  | Repository variable  | Same as the VM                                              |
+| `DISCORD_ROLE_ID`                               | Repository variable  | Optional role to ping                                       |
+| `CINCO_SYNC`                                    | Repository variable  | `true` to turn on issues, claims and Discord                |
+| `CINCO_RELEASE`                                 | Repository variable  | `true` to publish to Cloudflare after the VM updates itself |
 
-## External worker API
+Set up [automatic VM updates](vm.md) before `CINCO_RELEASE`. Queue titles and briefs appear in the repository, so keep secrets out of them.
 
-Send `Authorization: Bearer <AGENT_TOKEN>` to `https://cinco-api.kleveland.dev/api/ideas`. The token cannot manage game servers, edit briefs or bypass review.
+If a coordinator disappears, select **Release claim** in Workshop. With `CINCO_SYNC` off, admins can still attach a PR and select **Verify & advance**.
 
-| Request                                                   | Purpose                                                                                                      |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `GET /api/ideas`                                          | Read current work. Skip archived records and stage 4. Stages 0–3 are Planning, Development, Test and Deploy. |
-| `PATCH /api/ideas/12` with `{"version":1,"pr":35}`        | Attach a PR to an unassigned stage.                                                                          |
-| `PATCH /api/ideas/12` with `{"version":2,"advance":true}` | Verify the merged PR and advance one stage.                                                                  |
+## Queue API
 
-Read the latest version before writing. A 409 response means a conflict or missing review. Inspect the current item and PR before retrying. A 502 response means the gateway could not read GitHub.
+The workflow sends `Authorization: Bearer <AGENT_TOKEN>` to `https://cinco-api.kleveland.dev/api/ideas`. The token cannot manage game servers, edit briefs or bypass review.
+
+| Request                                                                       | Purpose                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `GET /api/ideas`                                                              | Read current work. Skip archived records and stage 4.        |
+| `PATCH /api/ideas/12` with `{"version":1,"coordinator":"login","cursor":987}` | Record a claim. `cursor` is the ID of the last comment used. |
+| `PATCH /api/ideas/12` with `{"version":2,"pr":35}`                            | Attach a PR to an unassigned stage.                          |
+| `PATCH /api/ideas/12` with `{"version":3,"advance":true}`                     | Verify the merged PR and advance one stage.                  |
+
+A 409 response means a conflict, missing review or missing coordinator sign-off. A 502 response means the gateway could not read GitHub.

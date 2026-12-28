@@ -43,5 +43,6 @@ Run `npm run check` to typecheck, validate manifests, bundle the catalog and run
 | `packages/arena`  | Shared Three.js renderer, inputs, lobby and simulation loop             |
 | `games/*`         | Game-specific rules, art, metadata and entry points                     |
 | `scripts`         | Build discovery and optional agent handoffs                             |
+| `deploy`          | Automatic VM updates                                                    |
 
-The VM runs one gateway replica. Sessions and rounds live in memory. Restarting the gateway requires signing in again. Queue and maintenance state persist on the SQLite volume.
+The VM runs one gateway replica, or two briefly during an update. Rounds live in memory. Sign-ins, the queue and maintenance state persist on the SQLite volume. Updates from `main` [roll out automatically](docs/vm.md) without taking the arcade offline.

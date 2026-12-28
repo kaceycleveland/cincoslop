@@ -10,6 +10,9 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 RUN mkdir data && chown node:node data
 USER node
+LABEL dev.kleveland.cinco=image
+ARG RELEASE=dev
+ENV RELEASE=$RELEASE
 CMD ["node","dist/gateway.mjs"]
 FROM runtime AS controller
 USER root
