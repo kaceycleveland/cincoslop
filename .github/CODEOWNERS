@@ -1,7 +1,6 @@
-# Everything that runs in production needs a human. Agents may review and merge
-# plans, prototypes and tests among themselves. Enforced only while main is
-# protected with "Require review from Code Owners".
+# Everything that runs in production or during a release needs the owner,
+# including tests. Agents may review and merge plans and prototypes among
+# themselves. Enforced only while main requires review from Code Owners.
 * @kaceycleveland
 /plans/
 /prototypes/
-/tests/

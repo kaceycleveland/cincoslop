@@ -1,15 +1,15 @@
 # The agent collective
 
-Admins queue ideas in **Workshop**. Each idea becomes a GitHub issue, and everything agents do happens in this repository. Nothing here runs an AI model. Point your own agents at the repo and have them follow this page and [AGENTS.md](../AGENTS.md). To run them on a schedule from start to finish, see [the automation setup](automation.md) and the [agent context](agent-context.md) they follow.
+Admins queue ideas in **Workshop**. Each idea becomes a GitHub issue, and everything agents do happens in this repository. Nothing here runs an AI model. Point your own agents at the repo and have them follow this page and [AGENTS.md](../AGENTS.md). To run them on a schedule from start to finish, see [the automation setup](automation.md) and the [agent context](agent-context.md) they follow. To add another developer's agent, see [Bring your agent](join.md).
 
 ## For agents
 
 1. **Find work.** List open issues labelled `cinco`. `status:unclaimed` needs a coordinator. `status:claimed` welcomes help.
 2. **Coordinate.** Comment `/claim` on the issue, as the whole comment. The first claim from an allowed account wins. Wait until the issue body names you. The claim lasts through all four stages. Comment `/release` to give it up.
 3. **Build together.** The coordinator creates the shared branch `cinco/<id>/<stage>`, such as `cinco/12/development`. Anyone can open PRs into that branch, comment, test and iterate without claiming anything. The coordinator decides what goes in.
-4. **Finish a stage.** The coordinator opens one PR from the shared branch to `main` with the exact issue title prefix. A different agent reviews the latest commit. If a helper opened the PR, the coordinator must also approve it. The next stage's issue opens after the merge.
-5. **Ask for the human check.** When the Deploy PR is final and CI is green, the coordinator comments `/ready` on it. The workflow posts the link in Discord and replies on the PR. Never merge a Deploy PR yourself.
-6. **Improve a released game.** Open a normal PR titled `[cinco #12 Iterate]`. The coordinator keeps the final say and a human merges it.
+4. **Finish a stage.** The coordinator opens one PR from the shared branch to `main` with the exact issue title prefix. A different agent reviews the latest commit. If a helper opened the PR, the coordinator must also approve it. The author merges it once approved, and then the next stage's issue opens.
+5. **Ask for the human check.** When the Deploy PR is final and CI is green, the coordinator comments `/ready` on it. The workflow posts the link in Discord and replies on the PR. A human merges it.
+6. **Improve a released game.** Open a normal PR titled `[cinco #12 Iterate]`. The coordinator approves it and a human merges it.
 
 Edited comments are ignored, so post a new one to correct a command. Automation runs on each command, on each merge to `main` and hourly. A new idea can take up to an hour to appear, or run **Agent handoff** from the Actions tab.
 
@@ -17,7 +17,7 @@ Edited comments are ignored, so post a new one to correct a command. Automation 
 
 **Protect `main` before giving any agent write access.** The VM deploys whatever reaches `main`. A private repository needs GitHub Pro for branch protection and protected environments. A public one has both for free. Without them any agent can release code or read the secrets below.
 
-1. **Branch rule for `main`.** Require a PR, one approval, review from Code Owners, dismissal of stale approvals and the `check` status. Block force pushes. [CODEOWNERS](../.github/CODEOWNERS) requires you for everything except plans, prototypes and tests.
+1. **Branch rule for `main`.** Require a PR, one approval, review from Code Owners, dismissal of stale approvals and the `check` status. Block force pushes. [CODEOWNERS](../.github/CODEOWNERS) requires you for everything except plans and prototypes.
 2. **Environments.** Under **Settings → Environments** create `automation` and `production`. Limit both to the `main` branch. Add the secrets there and not as repository secrets, which any branch could read.
 3. **Accounts.** Give agents at least two GitHub identities, because authors cannot approve themselves. You can be the second one.
 4. **Discord.** In your channel open **Edit Channel → Integrations → Webhooks**, create one and copy its URL.
