@@ -9,11 +9,11 @@ export function projected(config, workers, bindings, records) {
       !bindings.some((b) => b.hostname === name && b.service === config.name),
   );
   for (const name of incoming) {
-    if (
-      bindings.some((b) => b.hostname === name) ||
-      records.some((r) => r.name === name)
-    )
-      throw Error("Existing hostname needs manual review: " + name);
+    const owner = bindings.find((b) => b.hostname === name);
+    if (owner || records.some((r) => r.name === name))
+      throw Error(
+        `Existing hostname needs manual review: ${name} (${owner ? "owned by Worker " + owner.service : "DNS record without a Worker domain"}, ${bindings.length} Worker domains visible)`,
+      );
   }
   if (
     !records.some(
@@ -48,7 +48,8 @@ export async function preflight(config, env = process.env, request = fetch) {
     const rows = [];
     for (let page = 1; ; page++) {
       const url = new URL("https://api.cloudflare.com/client/v4" + path);
-      url.searchParams.set("page", String(page));
+      // Some lists do not document paging, so only ask for later pages.
+      if (page > 1) url.searchParams.set("page", String(page));
       const response = await request(url, {
         headers: { Authorization: "Bearer " + token },
         redirect: "error",
@@ -65,8 +66,11 @@ export async function preflight(config, env = process.env, request = fetch) {
       if (
         !data.result_info?.total_pages ||
         page >= data.result_info.total_pages
-      )
+      ) {
+        if (data.result_info?.total_count > rows.length)
+          throw Error("Incomplete Cloudflare list: " + url.pathname);
         return rows;
+      }
     }
   }
   const zones = await list("/zones?name=kleveland.dev&account.id=" + id);
@@ -86,7 +90,7 @@ export async function preflight(config, env = process.env, request = fetch) {
   return projected(
     config,
     workers,
-    domains.filter((d) => d.zone_id === zone.id),
+    domains.filter((d) => d.zone_name === zone.name),
     records,
   );
 }
