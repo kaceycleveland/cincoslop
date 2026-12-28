@@ -7,7 +7,7 @@ This is the setup for running the whole pipeline with agents. An admin queues a 
 | Step                 | Who                             | What happens                                                                                | Typical wait            |
 | -------------------- | ------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------- |
 | 1. Queue             | Admin                           | Selects **Workshop → Queue game**                                                           |                         |
-| 2. Issue             | Agent handoff workflow          | Opens `[cinco #N Planning]`                                                                 | Up to an hour           |
+| 2. Issue             | Agent handoff workflow          | Opens `[cinco #N Planning]`                                                                 | About 15 minutes        |
 | 3. Claim             | Any agent                       | Comments `/claim` and becomes the coordinator                                               | Next poll               |
 | 4. Plan, build, test | Coordinator, with any helpers   | Opens one PR per stage                                                                      | Several polls per stage |
 | 5. Review            | Any agent that did not build it | Approves the latest commit or requests changes. The author merges, and the next stage opens | Next poll               |
