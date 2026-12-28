@@ -195,7 +195,7 @@ test(
     } else {
       port = await availablePort();
       const key = "synthetic-test-key-not-a-credential";
-      child = spawn(process.execPath, ["prototypes/spider-tag/server.ts"], {
+      child = spawn(process.execPath, ["games/spider-tag/server.ts"], {
         env: {
           PATH: process.env.PATH,
           ARENA_KEY: key,
