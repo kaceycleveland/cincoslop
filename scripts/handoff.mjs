@@ -115,6 +115,10 @@ export async function sync({ queue, github, allowed, notify }) {
         "cinco",
         "stage:" + stage.toLowerCase(),
         lead ? "status:claimed" : "status:unclaimed",
+        // Keep labels that people and agents add, such as "needs human".
+        ...(issue?.labels || [])
+          .map((l) => l.name)
+          .filter((name) => !/^(cinco$|stage:|status:)/.test(name)),
       ];
       for (const name of labels) {
         if (known.has(name)) continue;
