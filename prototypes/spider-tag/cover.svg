@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+<defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#263c4b"/><stop offset="1" stop-color="#141e35"/></linearGradient></defs>
+<path fill="url(#a)" d="M0 0h640v360H0z"/><path fill="#b58a6c" d="M0 268 320 153 640 268v92H0z"/><path fill="#496777" d="M0 0h320v153L0 268z"/><path fill="#3c526c" d="M320 0h320v268L320 153z"/><path fill="#edbb7c" opacity=".7" d="M0 265 320 150 640 265v7L320 157 0 272z"/>
+<g transform="translate(310 177) rotate(-12)" stroke="#201d31" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M-18-8-49-35-78-21M-24 0-58-11-86 2M-25 13-57 35-80 26M-15 28-33 59-57 54M18-8 49-35 78-21M24 0 58-11 86 2M25 13 57 35 80 26M15 28 33 59 57 54"/><ellipse fill="#ffb45f" cx="0" cy="13" rx="36" ry="41"/><circle fill="#ee865d" cy="-22" r="25"/><circle cx="-9" cy="-28" r="4" fill="#fff" stroke="none"/><circle cx="9" cy="-28" r="4" fill="#fff" stroke="none"/></g>
+<circle cx="310" cy="180" r="92" fill="none" stroke="#f9edc2" stroke-width="5" stroke-dasharray="10 8"/><text x="32" y="55" font-size="35" font-weight="bold" font-family="system-ui,sans-serif" fill="#fff2db">SPIDER TAG</text><text x="32" y="84" font-size="16" font-family="system-ui,sans-serif" fill="#e5c89c">Crawl. Catch. Convert.</text>
+</svg>

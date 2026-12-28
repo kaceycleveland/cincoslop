@@ -1,0 +1,9 @@
+{
+  "slug": "spider-tag",
+  "name": "Spider Tag",
+  "genre": "Infection tag",
+  "pitch": "Crawl up walls and around corners. Every spider you catch joins the hunt.",
+  "rules": "Crawl with WASD, arrow keys or the touch stick. Taggers convert runners on contact, including across seams. Survive for one minute or convert everyone. No ceiling climb.",
+  "maxPlayers": 10,
+  "color": "#f6ba65"
+}
