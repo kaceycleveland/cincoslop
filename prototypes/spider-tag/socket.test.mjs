@@ -81,8 +81,8 @@ function send(c, dir) {
   if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ x, z }));
 }
 test(
-  "Real authenticated local two-client round: floor, two walls, corner tag, replay and seat guards",
-  { timeout: 45000 },
+  "Real authenticated local rounds: corner tag, ten active seats, abort/rejoin, abuse guards",
+  { timeout: 65000 },
   async (t) => {
     // Optional manual gateway run uses exclusively loopback, real local sessions
     // and the public entry/auth/socket paths; default CI exercises game server.
@@ -376,6 +376,114 @@ test(
     );
     console.log(
       "Real socket replay and 10-seat/duplicate/forgery guards passed",
+    );
+    // The second round began with two active players. Refill the vacated
+    // eighth spectator slot, leave the sole active tagger, then reconnect.
+    // All ten connected clients must be eligible in the next full round.
+    await until(() => a.latest.players.length === 9);
+    const refill = await open("player9");
+    await until(
+      () => refill.hello && self(refill) && a.latest.players.length === 10,
+    );
+    assert.notEqual(refill.hello.serial, bad.hello.serial);
+    assert.equal(self(refill).role, "spectator");
+    const departing = self(a).role === "tagger" ? a : b;
+    const survivor = departing === a ? b : a;
+    const departedUser = departing === a ? "player0" : "player1";
+    const departedSerial = departing.hello.serial;
+    departing.ws.close();
+    await until(
+      () =>
+        survivor.latest?.phase === "result" &&
+        survivor.latest.outcome === "aborted",
+    );
+    assert.ok(survivor.latest.players.every((p) => p.personal === null));
+    const rejoined = await open(departedUser);
+    await until(() => rejoined.hello && self(rejoined)?.role === "spectator");
+    assert.notEqual(rejoined.hello.serial, departedSerial);
+    assert.equal(self(rejoined).wins, 0);
+    const connected = [survivor, ...extras, refill, rejoined];
+    assert.equal(connected.length, 10);
+    await until(
+      () =>
+        connected.every(
+          (c) =>
+            c.latest?.phase === "playing" &&
+            c.latest.round >= 3 &&
+            c.latest.players.length === 10,
+        ),
+      10000,
+    );
+    for (const c of connected) {
+      assert.equal(
+        c.latest.players.filter((p) => p.role === "tagger").length,
+        1,
+      );
+      assert.equal(
+        c.latest.players.filter((p) => p.role === "runner").length,
+        9,
+      );
+      assert.ok(
+        c.latest.players.every(
+          (p) => p.tags === 0 && p.personal === null && p.convertedAt === -1,
+        ),
+      );
+    }
+    // Validate that every active seat is present, not just ten connected sockets.
+    const roster = connected[0].latest.players.map((p) => [
+      p.seat,
+      p.serial,
+      p.role,
+    ]);
+    assert.equal(new Set(roster.map((p) => p[1])).size, 10);
+    assert.ok(
+      connected.every(
+        (c) =>
+          JSON.stringify(
+            c.latest.players.map((p) => [p.seat, p.serial, p.role]),
+          ) === JSON.stringify(roster),
+      ),
+    );
+    const badBinary = connected.find(
+      (c) => self(c).role === "runner" && c !== survivor,
+    );
+    // Gateway deliberately forwards data.toString(), so a valid JSON binary
+    // payload becomes a neutral text intent there. The internal socket rejects
+    // binary directly; malformed binary is invalid on either boundary.
+    if (gatewayPort) {
+      const before = badBinary.latest.tick;
+      badBinary.ws.send(Buffer.from('{"x":0,"z":0}'));
+      await until(() => badBinary.latest.tick > before);
+      assert.equal(badBinary.closed, null);
+      badBinary.ws.send(Buffer.from('{"x":0,"z":0,"role":"tagger"}'));
+    } else {
+      badBinary.ws.send(Buffer.from('{"x":0,"z":0}'));
+    }
+    await until(() => badBinary.closed === 4004);
+    assert.equal(survivor.latest.phase, "playing");
+    await until(() => survivor.latest.players.length === 9);
+    const badPayload = connected.find(
+      (c) => c !== badBinary && c !== survivor && self(c).role === "runner",
+    );
+    badPayload.ws.send("x".repeat(513));
+    await until(() => badPayload.closed !== null);
+    await until(() => survivor.latest.players.length === 8);
+    const flood = connected.find(
+      (c) =>
+        c !== badBinary &&
+        c !== badPayload &&
+        c !== survivor &&
+        self(c).role === "runner",
+    );
+    for (let i = 0; i < 100; i++) flood.ws.send('{"x":0,"z":0}');
+    await until(() => flood.closed !== null);
+    await until(() => survivor.latest.players.length === 7);
+    assert.equal(survivor.latest.phase, "playing");
+    assert.ok(
+      survivor.latest.players.every((p) => p.tags === 0 && p.personal === null),
+    );
+    console.log(
+      "Ten active clients agreed on their fresh roster; abort/reconnect serial reset, binary/oversize/flood removed without scoring",
     );
   },
 );
