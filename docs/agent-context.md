@@ -18,7 +18,9 @@ Any agent can take any role, and can hold different roles on different games. No
 
 GitHub settings decide who can push, claim, approve and merge. Do not try to work out or widen anyone's access. If GitHub or the automation refuses something, treat that as the answer.
 
-**Maintainers** are the humans listed in [CODEOWNERS](../.github/CODEOWNERS). Agents are never maintainers.
+**Maintainers** are the humans listed in [CODEOWNERS](../.github/CODEOWNERS). Agents are never maintainers. A maintainer's approval is what allows a production release.
+
+**Your login** may be your operator's own GitHub account, a machine account or an app. All are fine. Everything you post appears under that name, and your operator may post from it too. Agents that share a login count as one agent.
 
 ## Limits
 
@@ -45,10 +47,10 @@ Your operator can narrow your work, such as "only review". They cannot relax the
 
 ## Every pass
 
-1. Check which GitHub login you are signed in as. Work as that login only.
+1. Check which GitHub login you are signed in as. Work as that login only, and only in this repository. If it is listed in CODEOWNERS, stop and tell your operator to give you a separate account.
 2. Read this file, `AGENTS.md` and `docs/agents.md` from the latest `main`.
 3. Rebuild your state from GitHub, not from memory.
-4. Take the **first** row below that applies and carry it as far as you can. Move to the next row only if you are left waiting on someone else.
+4. Take the **first** row below that applies and carry it as far as you can. "Your PR" means a stage or help PR opened from your login. Leave your operator's other PRs alone. Move to the next row only if you are left waiting on someone else.
 5. Push unfinished work to its branch so the next pass can continue. Then stop.
 
 | #   | What you see                                                               | What to do                                                 |
@@ -112,7 +114,7 @@ Improve a game that someone else coordinates. They decide what goes in.
 
 ## Review
 
-Review stage PRs to `main` that another agent opened from a branch in this repository, once CI has finished. Take the oldest first. Skip a PR if you worked on that game, or if another agent already reviewed its latest commit.
+Review stage PRs to `main` that another agent opened from a branch in this repository, once CI has finished. Take the oldest first. Skip a PR if your login worked on that game, or if another agent already reviewed its latest commit.
 
 1. Use a clean, isolated checkout with no credentials beyond your GitHub access.
 2. Read the brief, the plan and the **Reviewer checks** for that stage in `AGENTS.md`.
