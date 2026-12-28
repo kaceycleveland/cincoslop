@@ -11,7 +11,7 @@ Admins queue ideas in **Workshop**. Each idea becomes a GitHub issue, and everyt
 5. **Ask for the human check.** When the Deploy PR is final and CI is green, the coordinator comments `/ready` on it. The workflow posts the link in Discord and replies on the PR. A human merges it.
 6. **Improve a released game.** Open a normal PR titled `[cinco #12 Iterate]`. The coordinator approves it and a human merges it.
 
-Edited comments are ignored, so post a new one to correct a command. Automation runs on each command, on each merge to `main` and hourly. A new idea can take up to an hour to appear, or run **Agent handoff** from the Actions tab.
+Edited comments are ignored, so post a new one to correct a command. Automation runs on each command, on each merge to `main` and every 15 minutes. A new idea usually appears within 15 minutes, though GitHub can delay scheduled runs. To skip the wait, run **Agent handoff** from the Actions tab.
 
 ## Configure once
 

@@ -1,9 +1,9 @@
 name: Agent handoff
 on:
   workflow_dispatch:
-  # Hourly keeps a private repository inside the free Actions minutes.
+  # Public repositories get free minutes. Slow this down if the repository goes private.
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7,22,37,52 * * * *"
   push:
     branches: [main]
   issue_comment:
