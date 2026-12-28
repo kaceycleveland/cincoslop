@@ -10,3 +10,5 @@ test-results
 .dev.vars*
 **/.env*
 **/.dev.vars*
+prototypes
+plans
