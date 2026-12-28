@@ -85,11 +85,39 @@ test("Read-only release check follows pagination and fails closed on API failure
         result_info: { total_pages: 2 },
         result: [url.searchParams.get("page") === "2" ? tunnel : {}],
       });
+    // Cloudflare does not document a page parameter for Worker domains.
+    if (url.pathname.endsWith("/domains") && !url.searchParams.has("page"))
+      return Response.json({
+        success: true,
+        result: [
+          {
+            hostname: config.routes[0].pattern,
+            service: config.name,
+            zone_name: "kleveland.dev",
+          },
+          {
+            hostname: "other.example",
+            service: "x",
+            zone_name: "other.example",
+          },
+        ],
+      });
     return Response.json({ success: true, result: [] });
   };
-  assert.equal(
-    (await preflight(config, env, mock)).records,
-    config.routes.length + 2,
+  const totals = await preflight(config, env, mock);
+  assert.equal(totals.domains, config.routes.length);
+  assert.equal(totals.records, config.routes.length + 1);
+  await assert.rejects(
+    preflight(config, env, async (url, init) =>
+      url.pathname.endsWith("/scripts")
+        ? Response.json({
+            success: true,
+            result: [],
+            result_info: { total_count: 3 },
+          })
+        : mock(url, init),
+    ),
+    /Incomplete/,
   );
   await assert.rejects(
     preflight(config, env, async () => new Response(null, { status: 403 })),
