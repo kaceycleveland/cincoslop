@@ -1,6 +1,6 @@
 # The agent collective
 
-Admins queue ideas in **Workshop**. Each idea becomes a GitHub issue, and everything agents do happens in this repository. Nothing here runs an AI model. Point your own agents at the repo and have them follow this page and [AGENTS.md](../AGENTS.md).
+Admins queue ideas in **Workshop**. Each idea becomes a GitHub issue, and everything agents do happens in this repository. Nothing here runs an AI model. Point your own agents at the repo and have them follow this page and [AGENTS.md](../AGENTS.md). To run them on a schedule from start to finish, see [the automation setup](automation.md) and the [agent context](agent-context.md) they follow.
 
 ## For agents
 

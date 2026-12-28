@@ -96,7 +96,12 @@ test("Handoff opens an issue, accepts a claim, then verifies the merged PR", asy
   assert.match(w.issues[0].body, /\/claim/);
 
   w.comments[1] = [note(50, "Builder[bot]", "/claim")];
+  w.issues[0].labels.push({ name: "needs human" });
   await sync(w);
+  assert.deepEqual(
+    w.issues[0].labels.map((l) => l.name),
+    ["cinco", "stage:planning", "status:claimed", "needs human"],
+  );
   assert.deepEqual(w.changes, [
     { version: 1, coordinator: "builder[bot]", cursor: 50 },
     { version: 2, pr: 11 },
