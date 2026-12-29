@@ -277,14 +277,23 @@ test(
       10000,
     );
     assert.equal(self(a).rung, 0);
+    await until(() => a.frame?.phase === "playing");
+    const rejoined = await add(1);
+    await until(() => self(rejoined));
+    assert.notEqual(rejoined.hello.serial, b.hello.serial);
+    assert.equal(self(rejoined).active, false);
+    assert.equal(self(rejoined).rung, 0);
+    send(rejoined, { fire: true, moveZ: 1, round: prevRound });
+    await delay(100);
+    assert.equal(self(rejoined).rung, 0);
     const others = [];
-    for (let i = 3; i < 11; i++) {
+    for (let i = 3; i < 10; i++) {
       const c = await add(i);
       others.push(c);
       await until(() => c.hello);
     }
     await until(() => a.frame.players.length === 10);
-    const full = await add(11);
+    const full = await add(10);
     await until(() => full.closed);
     assert.equal(full.closed, 4003);
     const bad = others[0];
@@ -301,6 +310,13 @@ test(
     );
     await until(() => bad.closed);
     assert.equal(bad.closed, 4004);
+    await until(() => a.frame.players.length === 9);
+    const flood = await add(10);
+    await until(() => self(flood));
+    for (let j = 0; j < 65; j++) send(flood);
+    await until(() => flood.closed);
+    assert.equal(flood.closed, 4008);
+    await until(() => a.frame.players.length === 9);
     console.log(
       optional
         ? "Authenticated local gateway path verified (synthetic clients)."
