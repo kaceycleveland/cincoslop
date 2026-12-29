@@ -66,18 +66,14 @@ test(
   async (t) => {
     const port = await unusedPort(),
       clients = [];
-    const child = spawn(
-      process.execPath,
-      ["prototypes/poopy-scoopy/server.ts"],
-      {
-        env: {
-          ...process.env,
-          ARENA_KEY: fixtureKey,
-          LOCAL_PORT: String(port),
-        },
-        stdio: "ignore",
+    const child = spawn(process.execPath, ["games/poopy-scoopy/server.ts"], {
+      env: {
+        ...process.env,
+        ARENA_KEY: fixtureKey,
+        LOCAL_PORT: String(port),
       },
-    );
+      stdio: "ignore",
+    });
     t.after(async () => {
       for (const c of clients) c.ws.terminate();
       if (child.exitCode === null) {
@@ -200,18 +196,14 @@ test(
   async (t) => {
     const port = await unusedPort(),
       clients = [];
-    const child = spawn(
-      process.execPath,
-      ["prototypes/poopy-scoopy/server.ts"],
-      {
-        env: {
-          ...process.env,
-          ARENA_KEY: fixtureKey,
-          LOCAL_PORT: String(port),
-        },
-        stdio: "ignore",
+    const child = spawn(process.execPath, ["games/poopy-scoopy/server.ts"], {
+      env: {
+        ...process.env,
+        ARENA_KEY: fixtureKey,
+        LOCAL_PORT: String(port),
       },
-    );
+      stdio: "ignore",
+    });
     t.after(async () => {
       for (const c of clients) c.ws.terminate();
       if (child.exitCode === null) {
