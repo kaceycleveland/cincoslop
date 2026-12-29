@@ -1,0 +1,9 @@
+{
+  "slug": "gungame",
+  "name": "Gungame",
+  "genre": "First-person arena shooter",
+  "pitch": "Climb a 15-gun ladder in a tight industrial arena. Every elimination changes your gun; the first to finish wins.",
+  "rules": "Move with WASD or the touch stick. Look with mouse or drag, hold fire to shoot. Each elimination advances one gun; respawn without losing progress. First to finish all 15 wins, or highest progress when time expires.",
+  "maxPlayers": 10,
+  "color": "#e0a254"
+}
