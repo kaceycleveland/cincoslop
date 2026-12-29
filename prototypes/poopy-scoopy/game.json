@@ -1,0 +1,9 @@
+{
+  "slug": "poopy-scoopy",
+  "name": "Poopy Scoopy",
+  "genre": "Social bluffing party game",
+  "pitch": "A garden showdown! Dogs fake squats and drop piles, scoopers commit before they land, and everyone swaps roles.",
+  "rules": "Dogs hold the paw to squat; release early once to bluff and dash. Scoopers tap before the pile lands. WASD, arrows or touch to move. Each pile awards one point, roles rotate, and the highest score wins.",
+  "maxPlayers": 10,
+  "color": "#e5ad48"
+}
