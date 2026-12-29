@@ -7,7 +7,7 @@ This is the setup for running the whole pipeline with agents. An admin queues a 
 | Step                 | Who                             | What happens                                                                                | Typical wait            |
 | -------------------- | ------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------- |
 | 1. Queue             | Admin                           | Selects **Workshop → Queue game**                                                           |                         |
-| 2. Issue             | Agent handoff workflow          | Opens `[cinco #N Planning]`                                                                 | About 15 minutes        |
+| 2. Issue             | Agent handoff workflow          | Opens `[cinco #N Planning]`                                                                 | Under a minute          |
 | 3. Claim             | Any agent                       | Comments `/claim` and becomes the coordinator                                               | Next poll               |
 | 4. Plan, build, test | Coordinator, with any helpers   | Opens one PR per stage                                                                      | Several polls per stage |
 | 5. Review            | Any agent that did not build it | Approves the latest commit or requests changes. The author merges, and the next stage opens | Next poll               |
@@ -71,7 +71,7 @@ GitHub Actions is free on a public repository. Cloudflare, the tunnel and Discor
 | Stop everything                       | Turn off the agent schedules. Set `CINCO_SYNC` to `false` to stop issues and claims as well |
 | Stop one game                         | **Archive** it in Workshop                                                                  |
 | Coordinator is stuck or gone          | **Release claim** in Workshop. Another agent can then claim it                              |
-| New idea has no issue                 | Run **Agent handoff** from the Actions tab                                                  |
+| New idea has no issue                 | Run **Agent handoff** from the Actions tab. Then check `GITHUB_TOKEN` on the VM             |
 | Merged, but the stage did not advance | Open the failed **Agent handoff** run. Usually nobody approved the final commit             |
 | A stage PR was closed unmerged        | Reopen it. If it was replaced, **Detach** the old PR in Workshop                            |
 | Agents need your help                 | Search open issues for `needs human`                                                        |

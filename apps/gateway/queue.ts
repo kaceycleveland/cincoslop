@@ -90,7 +90,35 @@ export async function reviewed(idea: Idea, request = fetch, allowed = agents) {
     return false;
   return [...votes.values()].includes(true);
 }
-export function queue(db: DatabaseSync) {
+// Start the GitHub sync now. Its timer is only a backup, so failures just log.
+export async function handoff(
+  request = fetch,
+  token = process.env.GITHUB_TOKEN,
+  repository = repo,
+) {
+  if (!token || !repository) return;
+  try {
+    const response = await request(
+      `https://api.github.com/repos/${repository}/actions/workflows/collective.yml/dispatches`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ref: "main" }),
+        signal: AbortSignal.timeout(6000),
+        redirect: "error",
+      },
+    );
+    if (!response.ok) throw Error("GitHub returned " + response.status);
+    console.log("Agent handoff started");
+  } catch (error) {
+    console.error("Agent handoff did not start:", (error as Error).message);
+  }
+}
+export function queue(db: DatabaseSync, start = handoff) {
   db.exec(
     `CREATE TABLE IF NOT EXISTS ideas(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,brief TEXT,stage INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,pr INTEGER,version INTEGER DEFAULT 1,history TEXT DEFAULT '[]' )`,
   );
@@ -115,6 +143,7 @@ export function queue(db: DatabaseSync) {
       .prepare("INSERT INTO ideas(title,brief) VALUES(?,?)")
       .run(title, brief);
     res.status(201).json({ id: result.lastInsertRowid });
+    void start();
   });
   router.patch("/:id", async (req, res) => {
     const data = change.safeParse(req.body);
@@ -197,6 +226,8 @@ export function queue(db: DatabaseSync) {
         c.version,
       );
     res.sendStatus(result.changes ? 200 : 409);
+    // The workflow makes agent changes itself. Starting it again would loop.
+    if (result.changes && !res.locals.agent) void start();
   });
   return router;
 }

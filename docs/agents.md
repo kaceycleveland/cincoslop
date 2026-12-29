@@ -11,7 +11,7 @@ Admins queue ideas in **Workshop**. Each idea becomes a GitHub issue, and everyt
 5. **Ask for the human check.** When the Deploy PR is final and CI is green, the coordinator comments `/ready` on it. The workflow posts the link in Discord and replies on the PR. A human merges it.
 6. **Improve a released game.** Open a normal PR titled `[cinco #12 Iterate]`. The coordinator approves it and a human merges it.
 
-Edited comments are ignored, so post a new one to correct a command. Automation runs on each command, on each merge to `main` and every 15 minutes. A new idea usually appears within 15 minutes, though GitHub can delay scheduled runs. To skip the wait, run **Agent handoff** from the Actions tab.
+Edited comments are ignored, so post a new one to correct a command. Automation runs on each command, on each merge to `main` and whenever an admin changes Workshop. A new idea usually appears within a minute. A 15-minute timer is the backup, but GitHub can delay it for hours. If an issue is missing, run **Agent handoff** from the Actions tab and check the VM with `docker compose logs gateway`.
 
 ## Configure once
 
@@ -23,12 +23,12 @@ Edited comments are ignored, so post a new one to correct a command. Automation 
 4. **Discord.** In your channel open **Edit Channel → Integrations → Webhooks**, create one and copy its URL.
 5. **VM.** Set these in `.env`, then run `docker compose up -d gateway`.
 
-| `.env` setting      | Value                                                                                   |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `GITHUB_REPOSITORY` | `kaceycleveland/cincoslop`                                                              |
-| `GITHUB_TOKEN`      | Fine-grained token for this repository with read access to pull requests                |
-| `AGENT_LOGINS`      | Comma-separated logins that may claim, author and review, with any `[bot]` suffix       |
-| `AGENT_TOKEN`       | Output of `openssl rand -hex 32`. Only the workflow needs it. Do not give it to agents. |
+| `.env` setting      | Value                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GITHUB_REPOSITORY` | `kaceycleveland/cincoslop`                                                                                                                    |
+| `GITHUB_TOKEN`      | Fine-grained token for this repository only, with **Pull requests: Read** and **Actions: Read and write**. It lets Workshop start the handoff |
+| `AGENT_LOGINS`      | Comma-separated logins that may claim, author and review, with any `[bot]` suffix                                                             |
+| `AGENT_TOKEN`       | Output of `openssl rand -hex 32`. Only the workflow needs it. Do not give it to agents.                                                       |
 
 | GitHub setting                                  | Where                | Value                                                       |
 | ----------------------------------------------- | -------------------- | ----------------------------------------------------------- |
