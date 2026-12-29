@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { DatabaseSync } from "node:sqlite";
+import express from "express";
+import { handoff, queue } from "../apps/gateway/queue.ts";
+
+test("Admin queue changes start the handoff, but the workflow's own do not", async (t) => {
+  let starts = 0;
+  const app = express();
+  app.use(express.json(), (req, res, next) => {
+    res.locals.agent = req.headers["x-agent"] === "1";
+    next();
+  });
+  app.use(
+    queue(new DatabaseSync(":memory:"), async () => {
+      starts++;
+    }),
+  );
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const send = async (method, path, body, agent = "0") =>
+    (
+      await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", "x-agent": agent },
+        body: JSON.stringify(body),
+      })
+    ).status;
+  const idea = { title: "Squish", brief: "Boop the goo." };
+  assert.equal(await send("POST", "/", { title: "x" }), 400);
+  assert.equal(starts, 0);
+  assert.equal(await send("POST", "/", idea), 201);
+  assert.equal(starts, 1);
+  assert.equal(await send("PATCH", "/1", { version: 1, pr: 7 }, "1"), 200);
+  assert.equal(starts, 1);
+  assert.equal(await send("PATCH", "/1", { version: 1, archived: true }), 409);
+  assert.equal(starts, 1);
+  assert.equal(await send("PATCH", "/1", { version: 2, archived: true }), 200);
+  assert.equal(starts, 2);
+});
+test("Handoff dispatches the main workflow and never throws or logs the token", async (t) => {
+  const logs = [];
+  t.mock.method(console, "log", (...x) => logs.push(x.join(" ")));
+  t.mock.method(console, "error", (...x) => logs.push(x.join(" ")));
+  const calls = [];
+  const reply = (status) => async (url, options) => {
+    calls.push([url, options]);
+    return new Response(null, { status });
+  };
+  await handoff(reply(204), "", "o/r");
+  assert.equal(calls.length, 0, "off without a token");
+  await handoff(reply(204), "secret", "o/r");
+  assert.equal(
+    calls[0][0],
+    "https://api.github.com/repos/o/r/actions/workflows/collective.yml/dispatches",
+  );
+  assert.equal(calls[0][1].headers.Authorization, "Bearer secret");
+  assert.deepEqual(JSON.parse(calls[0][1].body), { ref: "main" });
+  await handoff(reply(403), "secret", "o/r");
+  await handoff(() => Promise.reject(Error("offline")), "secret", "o/r");
+  assert.deepEqual(logs, [
+    "Agent handoff started",
+    "Agent handoff did not start: GitHub returned 403",
+    "Agent handoff did not start: offline",
+  ]);
+});

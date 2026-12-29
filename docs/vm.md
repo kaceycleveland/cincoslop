@@ -44,7 +44,7 @@ openssl rand -hex 32
 nano .env
 ```
 
-On first connection, answer `yes` only if the ED25519 fingerprint matches [GitHub's published value](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints), `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`. The clone saves the key setting, so `git pull` in step 5 needs no further login. The optional `GITHUB_TOKEN` in `.env` is separate. It lets the gateway [read pull requests](agents.md).
+On first connection, answer `yes` only if the ED25519 fingerprint matches [GitHub's published value](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints), `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`. The clone saves the key setting, so `git pull` in step 5 needs no further login. The optional `GITHUB_TOKEN` in `.env` is separate. It lets the gateway [read pull requests and start the agent handoff](agents.md#configure-once).
 
 ## 3. Configure Discord and secrets
 
