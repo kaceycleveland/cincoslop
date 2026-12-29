@@ -115,7 +115,21 @@ test(
     clients.push(duplicate);
     assert.equal(await until(() => duplicate.closed), 4002);
     const serial = a.hello.serial;
+    send(a);
+    await delay(80);
+    send(a, { action: true });
+    const planted = await until(() =>
+      b.frame.players.find((p) => p.serial === serial && p.squat !== null),
+    );
+    const start = planted.squat;
     a.ws.close();
+    await until(() => a.closed);
+    await new Promise((resolve) =>
+      a.ws.send(JSON.stringify({ x: 1, z: 0, action: false }), (err) => {
+        assert.ok(err);
+        resolve();
+      }),
+    );
     await until(() =>
       b.frame.players.find((p) => p.serial === serial && !p.connected),
     );
@@ -123,6 +137,25 @@ test(
     clients.push(rejoin);
     await until(() => rejoin.hello && rejoin.frame);
     assert.equal(rejoin.hello.serial, serial);
+    assert.equal(rejoin.frame.own.fake, true);
+    assert.equal(rejoin.frame.own.armed, false);
+    send(rejoin, { action: true });
+    await delay(70);
+    send(rejoin);
+    await until(() => rejoin.frame.own.armed);
+    assert.equal(rejoin.frame.own.fake, true);
+    assert.ok(
+      !rejoin.frame.events.some(
+        (e) => e.kind === "fake" && e.seat === rejoin.hello.you,
+      ),
+    );
+    // The same committed squat remains until its normal drop; no automatic dash.
+    const dog = me(rejoin);
+    if (dog.squat !== null) {
+      assert.equal(dog.squat, start);
+      assert.equal(dog.x, planted.x);
+      assert.equal(dog.z, planted.z);
+    }
     const watches = [];
     for (let i = 0; i < 8; i++) {
       const w = open(port, "watch-" + i);
@@ -159,5 +192,104 @@ test(
       ).players,
       0,
     );
+  },
+);
+test(
+  "actual socket result winner seats survive departure and a third identity",
+  { timeout: 35000 },
+  async (t) => {
+    const port = await unusedPort(),
+      clients = [];
+    const child = spawn(
+      process.execPath,
+      ["prototypes/poopy-scoopy/server.ts"],
+      {
+        env: {
+          ...process.env,
+          ARENA_KEY: fixtureKey,
+          LOCAL_PORT: String(port),
+        },
+        stdio: "ignore",
+      },
+    );
+    t.after(async () => {
+      for (const c of clients) c.ws.terminate();
+      if (child.exitCode === null) {
+        child.kill();
+        await once(child, "exit");
+      }
+    });
+    for (let i = 0; i < 100; i++) {
+      try {
+        if (
+          (
+            await req(port, "/health", {
+              authorization: "Bearer " + fixtureKey,
+            })
+          ).status === 200
+        )
+          break;
+      } catch {}
+      await delay(30);
+    }
+    const a = open(port, "result-a");
+    clients.push(a);
+    await until(() => a.hello);
+    const b = open(port, "result-b");
+    clients.push(b);
+    await until(() => b.hello && a.frame?.phase === "play");
+    for (let w = 0; w < 6; w++) {
+      await until(
+        () =>
+          a.frame?.phase === "play" &&
+          a.frame.whistle === w &&
+          b.frame?.phase === "play" &&
+          b.frame.whistle === w,
+      );
+      const d = me(a).role === "dog" ? a : b;
+      send(a);
+      send(b);
+      await until(() => d.frame.own.armed);
+      send(d, { action: true });
+      await until(() => me(d).squat !== null);
+      const hold = setInterval(() => {
+        send(d, { action: true });
+      }, 70);
+      try {
+        await until(() => me(d).done || d.frame.phase !== "play");
+      } finally {
+        clearInterval(hold);
+      }
+      send(d);
+      await until(() => a.frame.phase !== "play");
+    }
+    await until(() => a.frame.phase === "result" && b.frame.phase === "result");
+    const names = (c) =>
+      c.frame.players
+        .filter((p) => c.frame.winners.includes(p.seat))
+        .map((p) => [p.seat, p.serial, p.name, p.score]);
+    const frozen = names(b);
+    assert.equal(frozen.length, 2);
+    assert.ok(frozen.every((p) => p[3] === 3));
+    assert.deepEqual(names(a), frozen);
+    const seat = a.hello.you,
+      serial = a.hello.serial;
+    a.ws.close();
+    await until(() =>
+      b.frame.players.some((p) => p.serial === serial && !p.connected),
+    );
+    const third = open(port, "result-newcomer");
+    clients.push(third);
+    await until(() => third.hello && third.frame?.phase === "result");
+    assert.notEqual(third.hello.you, seat);
+    assert.equal(me(third).role, "watch");
+    assert.equal(me(third).score, 0);
+    assert.deepEqual(names(third), frozen);
+    const back = open(port, "result-a");
+    clients.push(back);
+    await until(() => back.hello && back.frame?.phase === "result");
+    assert.equal(back.hello.serial, serial);
+    assert.deepEqual(names(back), frozen);
+    assert.deepEqual(names(b), frozen);
   },
 );

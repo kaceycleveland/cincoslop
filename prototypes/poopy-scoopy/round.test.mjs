@@ -267,3 +267,111 @@ test("snapshot is detached", () => {
   assert.equal(h.circle.x, 0);
   assert.equal(f.players[0].serial, d.serial);
 });
+test("result roster stays stable across winner departure, new spectator and rejoin", () => {
+  const { l, d, h } = duel();
+  for (let i = 0; i < 1000 && l.phase !== "result"; i++) l.step();
+  assert.equal(l.phase, "result");
+  assert.equal(d.score, 3);
+  assert.equal(h.score, 3);
+  const final = l.roster.map((p) => [p.seat, p.serial, p.name, p.score]);
+  const winnerNames = (f) =>
+    f.players
+      .filter((p) => f.winners.includes(p.seat))
+      .map((p) => [p.seat, p.serial, p.name, p.score]);
+  assert.deepEqual(winnerNames(l.frame(h.id)), final);
+  l.remove(d.id);
+  assert.equal(l.players.get(d.id), d);
+  assert.equal(d.connected, false);
+  const newPlayer = l.add("new", "New spectator");
+  assert.notEqual(newPlayer.seat, d.seat);
+  assert.equal(newPlayer.role, "watch");
+  assert.equal(newPlayer.score, 0);
+  assert.deepEqual(winnerNames(l.frame(h.id)), final);
+  const same = l.add(d.id, "Renamed during results");
+  assert.equal(same.serial, d.serial);
+  assert.deepEqual(winnerNames(l.frame(newPlayer.id)), final);
+  l.remove(d.id);
+  steps(l, 100);
+  assert.equal(l.phase, "countdown");
+  assert.equal(l.players.has(d.id), false);
+  assert.equal(l.players.size, 2);
+  assert.equal(l.winners.length, 0);
+  assert.ok(l.connected().every((p) => p.score === 0));
+});
+test("result reservations enforce ten seats and empty reset removes all historical winners", () => {
+  const l = new Lobby();
+  for (let i = 0; i < 10; i++) l.add("p" + i, "P" + i);
+  steps(l, 60);
+  for (let i = 0; i < 1500 && l.phase !== "result"; i++) l.step();
+  assert.equal(l.phase, "result");
+  const roster = [...l.roster];
+  l.remove(roster[0].id);
+  assert.equal(l.add("new", "New"), undefined);
+  const back = l.add(roster[0].id, roster[0].name);
+  assert.equal(back.serial, roster[0].serial);
+  for (const p of roster) l.remove(p.id);
+  assert.equal(l.players.size, 0);
+  assert.equal(l.phase, "waiting");
+  assert.deepEqual(l.winners, []);
+  const fresh = l.add("fresh", "Fresh");
+  assert.equal(fresh.seat, 0);
+  assert.equal(fresh.score, 0);
+  assert.notEqual(fresh.serial, roster[0].serial);
+});
+test("disconnect during fake window commits squat without dash; rejoin requires neutral before fresh input", () => {
+  const { l, d, h } = duel();
+  go(l, d, true, 1, 1, 0);
+  const start = d.squat,
+    x = d.x,
+    z = d.z;
+  assert.ok(start !== null);
+  assert.equal(d.fake, true);
+  l.remove(d.id);
+  assert.equal(d.connected, false);
+  assert.equal(d.locked, true);
+  input(l, d, false, -1, 0);
+  l.step();
+  assert.equal(d.squat, start);
+  assert.equal(d.fake, true);
+  assert.equal(d.x, x);
+  assert.equal(d.z, z);
+  const r = l.add(d.id, "Dog");
+  assert.equal(r, d);
+  assert.equal(d.armed, false);
+  go(l, d, true);
+  assert.equal(d.armed, false);
+  assert.equal(d.squat, start);
+  go(l, d, false);
+  assert.equal(d.armed, true);
+  assert.equal(d.fake, true);
+  assert.equal(d.squat, start);
+  assert.equal(d.x, x);
+  for (let i = 0; i < 50 && l.phase === "play"; i++) l.step();
+  assert.equal(l.phase, "reveal");
+  assert.equal(d.score, 1);
+  assert.equal(h.score, 0);
+  assert.ok(!l.events.some((e) => e.kind === "fake"));
+  steps(l, 26);
+  assert.equal(l.phase, "play");
+  assert.equal(d.role, "scooper");
+  go(l, d, true);
+  assert.equal(d.circle, null);
+  go(l, d, false);
+  go(l, d, true);
+  assert.ok(d.circle);
+});
+
+test("rejoined winner name is deferred until the next match", () => {
+  const { l, d, h } = duel();
+  for (let i = 0; i < 1000 && l.phase !== "result"; i++) l.step();
+  l.remove(d.id);
+  l.add(d.id, "New display name");
+  assert.equal(
+    l.frame(h.id).players.find((p) => p.serial === d.serial).name,
+    "Dog",
+  );
+  steps(l, 100);
+  assert.equal(d.name, "New display name");
+  assert.equal(d.score, 0);
+  assert.equal(l.phase, "countdown");
+});

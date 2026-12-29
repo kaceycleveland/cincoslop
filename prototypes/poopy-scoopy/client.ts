@@ -583,15 +583,17 @@ function updateHud() {
             : p?.role === "watch"
               ? "Playing next round"
               : "";
+  // The completed leaderboard contains the actual round roster, not late spectators.
+  const boardPlayers = f.players.filter(
+    (p) => p.serial > 0 && (f.phase !== "result" || p.role !== "watch"),
+  );
   const nextScoreKey = JSON.stringify(
-    f.players
-      .filter((p) => p.serial > 0)
-      .map((p) => [p.serial, p.name, p.connected, p.score]),
+    boardPlayers.map((p) => [p.serial, p.name, p.connected, p.score]),
   );
   if (nextScoreKey === scoreboardKey) return;
   scoreboardKey = nextScoreKey;
-  const items = f.players
-    .filter((x) => x.serial > 0)
+  const items = boardPlayers
+    .slice()
     .sort((a, b) => b.score - a.score || a.seat - b.seat)
     .map((x) => {
       const row = document.createElement("div");

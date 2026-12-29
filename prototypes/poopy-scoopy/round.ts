@@ -54,6 +54,7 @@ export type Event = {
 export type Player = {
   id: string;
   name: string;
+  nameAfterResult?: string;
   seat: number;
   serial: number;
   connected: boolean;
@@ -160,7 +161,9 @@ export class Lobby {
     if (prev) {
       if (prev.connected) return;
       prev.connected = true;
-      prev.name = name;
+      // Preserve the name on the completed board until the result window ends.
+      if (this.phase === "result") prev.nameAfterResult = name;
+      else prev.name = name;
       this.clearIntent(id);
       return prev;
     }
@@ -182,9 +185,13 @@ export class Lobby {
     if (!p) return;
     this.clearIntent(id);
     if (
-      (this.phase === "play" || this.phase === "reveal") &&
+      (this.phase === "play" ||
+        this.phase === "reveal" ||
+        this.phase === "result") &&
       this.roster.includes(p)
     )
+      // A completed match still owns its seats until the next countdown.
+      // Otherwise a new spectator can inherit an old winning seat.
       p.connected = false;
     else this.players.delete(id);
     if (!this.connected().length) this.reset();
@@ -214,6 +221,10 @@ export class Lobby {
     this.waiting();
   }
   clearRound(p: Player) {
+    if (p.nameAfterResult !== undefined) {
+      p.name = p.nameAfterResult;
+      delete p.nameAfterResult;
+    }
     p.role = "watch";
     p.score = 0;
     p.squat = null;
