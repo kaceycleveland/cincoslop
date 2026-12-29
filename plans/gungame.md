@@ -2,21 +2,21 @@
 
 Workshop idea [#2 / issue #18](https://github.com/kaceycleveland/cincoslop/issues/18) · Stage: Planning · Proposed slug: `gungame`
 
-**Status:** Design proposal only. No prototype, measured balance, live playtest or deployment in this stage.
+**Status:** Approved Planning design, with Development art-direction clarification from the operator: use distinct fictional FPS guns, not toy gadgets. The development prototype and evidence are tracked separately; no production deployment.
 
 ## Hook and audience
 
-A colorful first-person arcade competition in a toy-like neon arena: every time you tag out a friend, your blaster transforms into the next of 15 fictional devices. Your lead is visible, but your next tool changes how you play. The last rung is an especially close-range light pulse, so the leader has to get back into the action to finish while everyone else catches up. First to complete all 15 wins. No one sits out after a tag.
+A first-person arcade FPS competition in a compact industrial arena: every time you tag out a friend, your gun transforms into the next of 15 fictional guns. Your lead is visible, but your next gun changes how you play. The last rung is an especially close-range light pulse, so the leader has to get back into the action to finish while everyone else catches up. First to complete all 15 wins. No one sits out after a tag.
 
-For 2–10 friends, expected sweet spot 3–6, quick rematches and no prior shooter experience required. Keep the original game title for the Workshop and use an original in-game subtitle, Relay Rumble. All visuals are abstract energy toys and geometric avatars, with no real weapon replicas, borrowed assets, recognizable maps, gore or copied game interface.
+For 2–10 friends, expected sweet spot 3–6, quick rematches and no prior shooter experience required. Keep the original game title for the Workshop and use an original in-game subtitle, Relay Rumble. The visuals use original, stylized fictional FPS gun silhouettes and geometric armored avatars, with no real weapon replicas, borrowed assets, recognizable maps, gore or copied game interface.
 
-**30-second explanation:** Move around the arena, aim and hold the fire button to send a colored pulse. Tag out another player to advance one rung and get a new gadget. If you get tagged out, you respawn with your current gadget; your progress never goes backwards. Watch the shared 15-step board: the player on top becomes the one to beat. The first to finish all 15 wins. At the timer, the highest completed rung wins; equal leaders draw. Play again automatically.
+**30-second explanation:** Move around the arena, aim and hold the fire button to fire a fictional shot. Tag out another player to advance one rung and get a new gun. If you get tagged out, you respawn with your current gun; your progress never goes backwards. Watch the shared 15-step board: the player on top becomes the one to beat. The first to finish all 15 wins. At the timer, the highest completed rung wins; equal leaders draw. Play again automatically.
 
 ## First playable scope
 
 - One enclosed, flat-floor 3D room with a central open loop, four colored landmarks and two short side passages around simple visible rectangular blockers. No stairs, jumping, doors, breakable cover, vertical traversal or multi-map rotation. Make routes and opponents readable rather than building a large empty map. Use one server-defined static geometry description for collision and visual meshes.
-- Three.js first-person camera at fixed avatar height, simple stylized avatars with readable seat color, silhouette/number and short labels; an abstract gadget silhouette and pulse effect in the player's view. A local colored cue and a short flash show a confirmed tag, transform and respawn; reduce motion option, no camera shake by default.
-- A compact shared progression board with all connected competitors, current 1–15 rung, countdown and clearly marked leader (joint leaders if tied). Tags/transform cues are visible to friends, but never reveal opponents through walls. Label patterns in addition to colors. A struggling player can choose routes favoring their current pulse rather than being stuck watching the leader.
+- Three.js first-person camera at fixed avatar height, simple stylized avatars with readable seat color, silhouette/number and short labels; a distinct fictional gun silhouette and visible feedback in the player's view. A local colored cue and a short flash show a confirmed tag, transform and respawn; reduce motion option, no camera shake by default.
+- A compact shared progression board with all connected competitors, current 1–15 rung, countdown and clearly marked leader (joint leaders if tied). Tags/transform cues are visible to friends, but do not render opponents through walls (snapshots still contain positions, not full anti-cheat protection). Label patterns in addition to colors. A struggling player can choose routes favoring their current pulse rather than being stuck watching the leader.
 - No loadouts, inventory, ammo economy, real weapons, purchases, teams, chat, persistent progression, external assets or new shared-package features. A single original SVG cover and primitive meshes/materials are enough for v1. No music required.
 
 ## Controls
@@ -34,34 +34,34 @@ Show controls before entering play. Camera look is locally responsive, but serve
 
 Initial timing targets, not demonstrated balance:
 
-| State     | Behavior                                                                                                                                                                                                                                                                                            |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Practice  | One player can move, look and tag a non-player geometric practice target. A completed ladder loops for practice only; practice never grants competitive wins.                                                                                                                                       |
-| Countdown | When 2–10 seats are connected, show 3 seconds; reset rungs to 1 and place players at separated legal starts. Freeze competitive movement/fire; include arrivals before playing begins.                                                                                                              |
-| Playing   | Up to 4 minutes. Every avatar starts with the same small tag meter. Confirmed pulses drain it; the last eligible rival to deplete it advances exactly one rung, regardless of other contributors. No assists advance anyone, and self/environment/leave events never count.                         |
-| Respawn   | A tagged-out player waits about 1 second, then returns at a server-selected free start, retaining current rung. Brief visible protection (about 1 second) ends immediately if they fire. No pulse from a protected/down player, no tags against protected/down players. Reset tag meter on respawn. |
-| Finish    | Advancing from rung 15 completes the ladder. Distinct completions in the same server tick tie; finish once, freeze input/score, show the result and progress. At 4 minutes, compare completed rungs only; equal highest rungs draw. Deadline checked before new scoring.                            |
-| Rematch   | Show result about 4 seconds, then countdown again with current roster. Session-only wins optional; reset all round timers, meter, cooldowns and input.                                                                                                                                              |
+| State     | Behavior                                                                                                                                                                                                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Practice  | One player can move, look and tag a non-player geometric practice target. A completed ladder loops for practice only; practice never grants competitive wins.                                                                                                                                                                    |
+| Countdown | When 2–10 seats are connected, show 3 seconds; reset rungs to 1 and place players at separated legal starts. Freeze competitive movement/fire; include arrivals before playing begins.                                                                                                                                           |
+| Playing   | Up to 4 minutes. Every avatar starts with the same small tag meter. Confirmed pulses drain it; the last eligible rival to deplete it advances exactly one rung, regardless of other contributors. No assists advance anyone, and self/environment/leave events never count.                                                      |
+| Respawn   | A tagged-out player waits about 1 second, then returns at a server-selected free start, retaining current rung. Brief visible protection (about 1 second) is cancelled before the first otherwise eligible outgoing shot; down players cannot shoot, and still-protected/down targets cannot be hit. Reset tag meter on respawn. |
+| Finish    | Advancing from rung 15 completes the ladder. Distinct completions in the same server tick tie; finish once, freeze input/score, show the result and progress. At 4 minutes, compare completed rungs only; equal highest rungs draw. Deadline checked before new scoring.                                                         |
+| Rematch   | Show result about 4 seconds, then countdown again with current roster. Session-only wins optional; reset all round timers, meter, cooldowns and input.                                                                                                                                                                           |
 
-All 15 devices are original arcade abstractions. Implement them from a small set of shared visual/query patterns, not 15 bespoke simulations. One tag-out per rung, including the final close-range pulse; no bonus leaps or losing rungs. Start with these identities, then tune the virtual ranges and cadence during Development/Test:
+All 15 guns are original fictional arcade abstractions. Implement them from a small set of shared visual/query patterns, not 15 bespoke simulations. One tag-out per rung, including the final close-range pulse; no bonus leaps or losing rungs. Start with these identities, then tune the virtual ranges and cadence during Development/Test:
 
-| Rung | Gadget    | On-screen feel                                                |
+| Rung | Gun       | On-screen feel                                                |
 | ---- | --------- | ------------------------------------------------------------- |
-| 1    | Dot       | Simple bright single pulse.                                   |
-| 2    | Twin      | A paired pulse with one shared tag event per target.          |
-| 3    | Fan       | Broad short-range fan.                                        |
-| 4    | Needle    | Narrow long-reaching light.                                   |
-| 5    | Drip      | Quick soft pulses.                                            |
+| 1    | Warden    | Simple bright single pulse.                                   |
+| 2    | Vesper    | A paired pulse with one shared tag event per target.          |
+| 3    | Morrow    | Broad short-range fan.                                        |
+| 4    | Lancer    | Narrow long-reaching light.                                   |
+| 5    | Rook      | Quick soft pulses.                                            |
 | 6    | Comet     | Deliberate heavier pulse with a longer pause.                 |
 | 7    | Ribbon    | Wide middle-range sweep.                                      |
 | 8    | Flicker   | Lightweight pair with a shorter pause.                        |
 | 9    | Lantern   | Slow bright short-range sweep.                                |
 | 10   | Prism     | Narrow pulse with a bright split visual, still one tag event. |
-| 11   | Pop       | Broad near-range pulse.                                       |
+| 11   | Popper    | Broad near-range pulse.                                       |
 | 12   | Spark     | Fast, low-meter-drain single pulse.                           |
 | 13   | Beacon    | Precise slower light, visible on the board.                   |
 | 14   | Ripple    | Broad, modest-reach pulse.                                    |
-| 15   | High Five | Short reach energy ring; visible finale.                      |
+| 15   | Last Word | Short reach energy ring; visible finale.                      |
 
 Use three bounded query shapes (narrow line, paired line, short fan/ring) with shared server resolution and simple numeric gameplay tuning, not physics projectiles or real-world firearm behavior. The final rung is deliberately harder to finish from a distance. Make every rung visually distinguishable in the HUD; if a variant feels redundant, retune it in the same shared shape family. Only the server's confirmed tag event promotes a player and triggers the transform. Keep the tag meter/feedback clear and don't rely on color alone.
 
@@ -69,7 +69,7 @@ Use three bounded query shapes (narrow line, paired line, short fan/ring) with s
 
 - Current `packages/arena/server.ts` and `client.ts` are planar survival/knockback helpers, not first-person ladder scoring. Like Spider Tag's dedicated `round.ts`, build a game-specific, deterministic simulation and strict input parser under `prototypes/gungame/`. Reuse the existing gateway/authenticated socket, connection, manifest and lifecycle conventions. Require no shared or production-package change in the first prototype.
 - Use a 30 Hz authoritative tick. Server owns legal movement, yaw/pitch limits, collision with room geometry, virtual pulse/obstacle intersection, cooldown, target meter, respawn, protection, rung, deadline and result. Renderer can interpolate but never decide a hit. Derive the virtual query from the player's server position and accepted view intent, and reject blocked or out-of-range targets. Bound the arena and max query count by the 10-seat roster and fixed shape table. No client-proposed tag, target ID, position, score, time or admin action.
-- Process one accepted virtual pulse per eligible cooldown. Resolve pulses from an immutable start-of-tick view; for multiple contributors to the same tag-out, apply a fixed, documented ordering (rotating seat priority per tick) and attribute exactly one decisive event. A pulse crossing more than one avatar can drain at most one eligible target (nearest legal intersection); a pair/fan cannot produce two rung advances in one tick. Apply all accepted promotions, then decide simultaneous finish and the deadline. Do not carry old gadget events into the next rung.
+- Process one accepted virtual pulse per eligible cooldown. Resolve pulses from an immutable start-of-tick view; for multiple contributors to the same tag-out, apply a fixed, documented ordering (rotating seat priority per tick) and attribute exactly one decisive event. A pulse crossing more than one avatar can drain at most one eligible target (nearest legal intersection); a pair/fan cannot produce two rung advances in one tick. Apply all accepted promotions, then decide simultaneous finish and the deadline. Do not carry old gun events into the next rung.
 - Use the existing server-side identity header/authorization checks without exposing actual Discord IDs to clients; ephemeral seat/serial for presentation. Validate finite normalized movement, wrapped horizontal look, bounded vertical look and strict boolean fire; bounded message size (512 bytes as existing), no binary/unknown fields, server rate cap (60/s maximum following Spider Tag), neutral stale input (at most 1 second), socket timeout/backpressure, no unbounded lists or particles; lifetime cleanups. Treat player names as text. Reject unsupported or forged input before it reaches simulation.
 - For spawn selection, choose from fixed separated legal pads, prefer free space not occupied by opponents, and use consistent short protection. Never place an avatar inside a blocker; if every pad is temporarily invalid, wait for a legal pad rather than spawn in geometry. Bound all loops and preserve player progress.
 - Snapshot tick, phase/clock, masked seat/serial, alive/respawn, tag meter, rung, visible pose, events with bounded sequence and final result; send no server secrets or account IDs. Use visual smoothing only, not hit claims from client interpolation. Start with current gateway local preview; no networking integrations or settings changes.
@@ -84,7 +84,7 @@ Use three bounded query shapes (narrow line, paired line, short fan/ring) with s
 
 ## Original interaction and differences
 
-Hex Panic is about surviving disappearing tiles; Orbit Bump is about pushing rivals off a ring. Relay Rumble does not remove players from the round or change the floor; an advancing player repeatedly changes what kind of encounter they prefer while opponents remain in play. Unlike a conventional static-loadout arena, the shared visible ladder makes the changing leader a social focal point and the short-range last rung gives friends a last comeback window. The choice to test is whether a friend near the finish takes a risk in the open, while a trailing friend chooses a different route to suit their own current gadget. The requested genre's progression concept is the inspiration only, not copied assets, levels or specific real-world weapon roster.
+Hex Panic is about surviving disappearing tiles; Orbit Bump is about pushing rivals off a ring. Relay Rumble does not remove players from the round or change the floor; an advancing player repeatedly changes what kind of encounter they prefer while opponents remain in play. Unlike a conventional static-loadout arena, the shared visible ladder makes the changing leader a social focal point and the short-range last rung gives friends a last comeback window. The choice to test is whether a friend near the finish takes a risk in the open, while a trailing friend chooses a different route to suit their own current gun. The requested genre's progression concept is the inspiration only, not copied assets, levels or specific real-world weapon roster.
 
 ## Development and Test acceptance plan
 
@@ -103,7 +103,7 @@ Test stage records actual SHA/date/participants/devices, bugs, novelty, fun and 
 
 ## Planning reviewer checklist
 
-- [ ] 30-second rules, controls and 15 distinct fictional gadget rungs are unambiguous.
+- [ ] 30-second rules, controls and 15 distinct fictional gun rungs are unambiguous.
 - [ ] One compact arena, reusable virtual queries and server-owned ladder are feasible in the existing stack.
 - [ ] Join/leave, tie, spawn, deadline, scoring, abuse handling, desktop and touch behavior are specified.
 - [ ] Original social choice differs from two existing Cinco games and has concrete playtest criteria.
