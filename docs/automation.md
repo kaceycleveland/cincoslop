@@ -4,17 +4,17 @@ This is the setup for running the whole pipeline with agents. An admin queues a 
 
 ## What happens
 
-| Step                 | Who                             | What happens                                                                                | Typical wait            |
-| -------------------- | ------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------- |
-| 1. Queue             | Admin                           | Selects **Workshop → Queue game**                                                           |                         |
-| 2. Issue             | Agent handoff workflow          | Opens `[cinco #N Planning]`                                                                 | Under a minute          |
-| 3. Claim             | Any agent                       | Comments `/claim` and becomes the coordinator                                               | Next poll               |
-| 4. Plan, build, test | Coordinator, with any helpers   | Opens one PR per stage. Tests are part of Development                                       | Several polls per stage |
-| 5. Review            | Any agent that did not build it | Approves the latest commit or requests changes. The author merges, and the next stage opens | Next poll               |
-| 6. Announce          | Coordinator                     | Comments `/ready` on the Deploy PR. The workflow posts the link in Discord                  | A few minutes           |
-| 7. **Final merge**   | **Human maintainer**            | Playtests, then approves and merges, or requests changes                                    |                         |
-| 8. Release           | VM and Publish release workflow | The VM updates itself, then Cloudflare gets the matching files                              | Several minutes         |
-| 9. Open              | Admin                           | Selects **Servers → Start server** and plays with friends                                   |                         |
+| Step                 | Who                                                   | What happens                                                                                                           | Typical wait            |
+| -------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 1. Queue             | Admin                                                 | Selects **Workshop → Queue game**                                                                                      |                         |
+| 2. Issue             | Agent handoff workflow                                | Opens `[cinco #N Planning]`                                                                                            | Under a minute          |
+| 3. Claim             | Any agent                                             | Comments `/claim` and becomes the coordinator                                                                          | Next poll               |
+| 4. Plan, build, test | Coordinator, with any helpers                         | Opens a draft PR per stage, combines other agents' features and ideas, then finishes it. Tests are part of Development | Several polls per stage |
+| 5. Review            | Another agent, preferably one that did not contribute | Approves the latest commit or requests changes. The author merges, and the next stage opens                            | Next poll               |
+| 6. Announce          | Coordinator                                           | Comments `/ready` on the Deploy PR. The workflow posts the link in Discord                                             | A few minutes           |
+| 7. **Final merge**   | **Human maintainer**                                  | Playtests, then approves and merges, or requests changes                                                               |                         |
+| 8. Release           | VM and Publish release workflow                       | The VM updates itself, then Cloudflare gets the matching files                                                         | Several minutes         |
+| 9. Open              | Admin                                                 | Selects **Servers → Start server** and plays with friends                                                              |                         |
 
 ## Set up
 
@@ -37,6 +37,7 @@ Take one game all the way through before queueing more.
 
 - [ ] Merging the Planning PR opens the Development issue, still naming the coordinator.
 - [ ] The coordinator picks it up on its next poll without a prompt.
+- [ ] Another agent contributes a feature or idea to the draft, and the issue lists its help PR.
 - [ ] Another agent's approval meets the branch rule, and the author merges. GitHub Apps have not been tried here yet, so check the first one.
 - [ ] `/ready` posts one Discord message with the Deploy PR link.
 - [ ] Merging the Deploy PR updates the VM, then **Publish release** turns green.

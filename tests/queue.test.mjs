@@ -66,7 +66,7 @@ test("Handoff dispatches the main workflow and never throws or logs the token", 
     "Agent handoff did not start: offline",
   ]);
 });
-test("Development advances straight to Deploy and older Test items move there", async (t) => {
+test("Development advances straight to Deploy and a game in Test finishes it", async (t) => {
   Object.assign(process.env, {
     GITHUB_REPOSITORY: "o/r",
     AGENT_LOGINS: "author,reviewer",
@@ -79,7 +79,6 @@ test("Development advances straight to Deploy and older Test items move there", 
   );
   add.run(1, 8, "[7]");
   add.run(2, 9, "[5,6]");
-  add.run(4, null, "[1,2,3,4]");
   const app = express();
   app.use(
     express.json(),
@@ -88,12 +87,6 @@ test("Development advances straight to Deploy and older Test items move there", 
   const row = (id) => ({
     ...db.prepare("SELECT stage,pr,history FROM ideas WHERE id=?").get(id),
   });
-  const moved = { stage: 3, pr: null, history: "[5,6,null]" };
-  const shipped = { stage: 4, pr: null, history: "[1,2,3,4]" };
-  assert.deepEqual(row(2), moved);
-  assert.deepEqual(row(3), shipped);
-  queue(db, async () => {});
-  assert.deepEqual(row(2), moved, "a restart changes nothing");
 
   const real = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -113,15 +106,17 @@ test("Development advances straight to Deploy and older Test items move there", 
       base: { ref: "main" },
       head: { sha: "abc" },
       user: { id: 1, login: "author" },
-      title: `[cinco #1 ${pr === 8 ? "Development" : "Deploy"}] Squish`,
+      title:
+        { 8: "[cinco #1 Development]", 9: "[cinco #2 Test]" }[pr] ||
+        "[cinco #1 Deploy]",
     });
   });
   const server = app.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
-  const patch = async (body) =>
+  const patch = async (body, id = 1) =>
     (
-      await fetch(`http://127.0.0.1:${server.address().port}/1`, {
+      await fetch(`http://127.0.0.1:${server.address().port}/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -132,4 +127,6 @@ test("Development advances straight to Deploy and older Test items move there", 
   assert.equal(await patch({ version: 2, pr: 10 }), 200);
   assert.equal(await patch({ version: 3, advance: true }), 200);
   assert.deepEqual(row(1), { stage: 4, pr: null, history: "[7,8,null,10]" });
+  assert.equal(await patch({ version: 1, advance: true }, 2), 200);
+  assert.deepEqual(row(2), { stage: 3, pr: null, history: "[5,6,9]" });
 });

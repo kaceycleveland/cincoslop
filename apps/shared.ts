@@ -8,7 +8,7 @@ export interface Game {
   color: string;
 }
 // The queue stores these positions. Testing is now part of Development, so new
-// work skips Test. Its slot stays because shipped games recorded a PR there.
+// work skips Test. Its slot stays for games that were in it or already passed it.
 export const stages = [
   "Planning",
   "Development",

@@ -434,7 +434,8 @@ function App() {
                     {stages.map((s, idx) => {
                       const merged = JSON.parse(i.history)[idx];
                       // Only games built before the change had a Test stage.
-                      if (idx === testStage && !merged) return null;
+                      if (idx === testStage && !merged && i.stage !== testStage)
+                        return null;
                       return (
                         <span key={s} className={idx === i.stage ? "now" : ""}>
                           {idx < i.stage ? (
