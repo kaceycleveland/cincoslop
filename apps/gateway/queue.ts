@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { stages, type Idea } from "../shared.ts";
+import { nextStage, stages, type Idea } from "../shared.ts";
 export const repo = process.env.GITHUB_REPOSITORY || "";
 if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo))
   throw Error("Invalid GITHUB_REPOSITORY");
@@ -205,9 +205,16 @@ export function queue(db: DatabaseSync, start = handoff) {
           error: "Cannot read this PR. Check its number and GitHub access.",
         });
       }
-      item.history = JSON.stringify([...JSON.parse(item.history), item.pr]);
+      const next = nextStage(item.stage);
+      // Each stage's PR sits at its position. Leave a gap for a skipped stage.
+      const skipped = Array(next - item.stage - 1).fill(null);
+      item.history = JSON.stringify([
+        ...JSON.parse(item.history),
+        item.pr,
+        ...skipped,
+      ]);
       item.pr = null;
-      item.stage++;
+      item.stage = next;
     }
     const result = db
       .prepare(

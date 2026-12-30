@@ -66,3 +66,67 @@ test("Handoff dispatches the main workflow and never throws or logs the token", 
     "Agent handoff did not start: offline",
   ]);
 });
+test("Development advances straight to Deploy and a game in Test finishes it", async (t) => {
+  Object.assign(process.env, {
+    GITHUB_REPOSITORY: "o/r",
+    AGENT_LOGINS: "author,reviewer",
+  });
+  const { queue } = await import("../apps/gateway/queue.ts?stages");
+  const db = new DatabaseSync(":memory:");
+  queue(db, async () => {});
+  const add = db.prepare(
+    "INSERT INTO ideas(title,brief,stage,pr,history) VALUES('Squish','Boop the goo.',?,?,?)",
+  );
+  add.run(1, 8, "[7]");
+  add.run(2, 9, "[5,6]");
+  const app = express();
+  app.use(
+    express.json(),
+    queue(db, async () => {}),
+  );
+  const row = (id) => ({
+    ...db.prepare("SELECT stage,pr,history FROM ideas WHERE id=?").get(id),
+  });
+
+  const real = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (!String(url).startsWith("https://api.github.com/"))
+      return real(url, options);
+    const pr = Number(String(url).match(/pulls\/(\d+)/)[1]);
+    if (String(url).includes("/reviews"))
+      return Response.json([
+        {
+          user: { id: 2, login: "reviewer" },
+          state: "APPROVED",
+          commit_id: "abc",
+        },
+      ]);
+    return Response.json({
+      merged: true,
+      base: { ref: "main" },
+      head: { sha: "abc" },
+      user: { id: 1, login: "author" },
+      title:
+        { 8: "[cinco #1 Development]", 9: "[cinco #2 Test]" }[pr] ||
+        "[cinco #1 Deploy]",
+    });
+  });
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const patch = async (body, id = 1) =>
+    (
+      await fetch(`http://127.0.0.1:${server.address().port}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    ).status;
+  assert.equal(await patch({ version: 1, advance: true }), 200);
+  assert.deepEqual(row(1), { stage: 3, pr: null, history: "[7,8,null]" });
+  assert.equal(await patch({ version: 2, pr: 10 }), 200);
+  assert.equal(await patch({ version: 3, advance: true }), 200);
+  assert.deepEqual(row(1), { stage: 4, pr: null, history: "[7,8,null,10]" });
+  assert.equal(await patch({ version: 1, advance: true }, 2), 200);
+  assert.deepEqual(row(2), { stage: 3, pr: null, history: "[5,6,9]" });
+});

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextStage } from "../apps/shared.ts";
 import { claims, discord, sync } from "../scripts/handoff.mjs";
 
 const note = (id, login, body, updated_at = "a") => ({
@@ -32,7 +33,8 @@ function world(item, { prs = [], comments = {}, checks = ["success"] } = {}) {
       changes.push(data);
       const { advance, version, ...rest } = data;
       Object.assign(item, rest, { version: version + 1 });
-      if (advance) Object.assign(item, { stage: item.stage + 1, pr: null });
+      if (advance)
+        Object.assign(item, { stage: nextStage(item.stage), pr: null });
     },
     github: async (path, data) => {
       for (const [prefix, read] of Object.entries(list))
@@ -101,7 +103,7 @@ test("Handoff opens an issue, accepts a claim, then verifies the merged PR", asy
   await sync(w);
   assert.deepEqual(
     w.issues[0].labels.map((l) => l.name),
-    ["cinco", "stage:planning", "status:claimed", "needs human"],
+    ["cinco", "stage:planning", "status:claimed", "help wanted", "needs human"],
   );
   assert.deepEqual(w.changes, [
     { version: 1, coordinator: "builder[bot]", cursor: 50 },
@@ -118,6 +120,44 @@ test("Handoff opens an issue, accepts a claim, then verifies the merged PR", asy
   assert.equal(w.issues.length, 2, "a repeat run changes nothing");
   assert.equal(w.changes.length, 3);
 });
+test("Issues invite and credit contributors until Deploy", async () => {
+  const help = (login, number, fields) =>
+    pull(login, {
+      number,
+      title: "Help #2: @everyone [x](http://x)",
+      base: { ref: "cinco/2/development" },
+      ...fields,
+    });
+  const item = idea({ stage: 1, coordinator: "helper" });
+  const w = world(item, {
+    prs: [
+      help("reviewer", 8),
+      help("Builder[bot]", 6, { state: "closed", merged_at: "today" }),
+      help("reviewer", 7, { state: "closed" }),
+      help("outsider", 9),
+      help("reviewer", 10, { base: { ref: "cinco/22/development" } }),
+    ],
+  });
+  await sync(w);
+  const [issue] = w.issues;
+  assert.match(issue.body, /\*\*Everyone else:\*\* play the draft/);
+  assert.match(
+    issue.body,
+    /\n- #6 by Builder\[bot\] \(merged\)\n- #8 by reviewer \(open\)\n/,
+  );
+  assert.doesNotMatch(issue.body, /#7|#9|#10|everyone \[/);
+  const labels = (i) => i.labels.map((l) => l.name);
+  assert.ok(labels(issue).includes("help wanted"));
+  item.stage = 3;
+  await sync(w);
+  assert.ok(!labels(w.issues[1]).includes("help wanted"));
+  assert.doesNotMatch(w.issues[1].body, /Everyone else/);
+  assert.match(w.issues[1].body, /#6 by/, "credit carries over");
+  item.stage = 1;
+  item.coordinator = null;
+  await sync(w);
+  assert.ok(!labels(w.issues[2]).includes("help wanted"), "claim comes first");
+});
 test("One run catches up on several merged stages and closes a finished game", async () => {
   const stage = (name, number) =>
     pull("helper", {
@@ -125,14 +165,14 @@ test("One run catches up on several merged stages and closes a finished game", a
       title: `[cinco #2 ${name}] Squish`,
       merged_at: "today",
     });
-  const w = world(idea({ stage: 2, coordinator: "helper" }), {
-    prs: [stage("Test", 5), stage("Deploy", 6)],
+  const w = world(idea({ stage: 1, coordinator: "helper" }), {
+    prs: [stage("Development", 5), stage("Deploy", 6)],
   });
   await sync(w);
   assert.deepEqual(
     w.issues.map((i) => [i.title, i.state]),
     [
-      ["[cinco #2 Test] Squish", "closed"],
+      ["[cinco #2 Development] Squish", "closed"],
       ["[cinco #2 Deploy] Squish", "closed"],
     ],
   );
@@ -158,6 +198,19 @@ test("First allowed claim wins and only the coordinator can release it", () => {
     run({ coordinator: null, cursor: 5 }, note(5, "one", "/claim")).coordinator,
     null,
   );
+});
+test("A game already in Test keeps its issue and PR, then moves to Deploy", async () => {
+  const item = idea({ stage: 2, coordinator: "helper", pr: 5 });
+  const pr = pull("helper", { number: 5, title: "[cinco #2 Test] Squish" });
+  const w = world(item, { prs: [pr] });
+  await sync(w);
+  assert.deepEqual(w.changes, [], "an open Test PR stays attached");
+  assert.equal(w.issues[0].title, "[cinco #2 Test] Squish");
+  pr.state = "closed";
+  pr.merged_at = "today";
+  await sync(w);
+  assert.equal(w.issues[0].state, "closed");
+  assert.equal(w.issues[1].title, "[cinco #2 Deploy] Squish");
 });
 test("Only the coordinator can announce a passing Deploy PR, once per request", async () => {
   const item = idea({ stage: 3, coordinator: "builder[bot]", pr: 7 });
