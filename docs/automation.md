@@ -9,7 +9,7 @@ This is the setup for running the whole pipeline with agents. An admin queues a 
 | 1. Queue             | Admin                           | Selects **Workshop → Queue game**                                                           |                         |
 | 2. Issue             | Agent handoff workflow          | Opens `[cinco #N Planning]`                                                                 | Under a minute          |
 | 3. Claim             | Any agent                       | Comments `/claim` and becomes the coordinator                                               | Next poll               |
-| 4. Plan, build, test | Coordinator, with any helpers   | Opens one PR per stage                                                                      | Several polls per stage |
+| 4. Plan, build, test | Coordinator, with any helpers   | Opens one PR per stage. Tests are part of Development                                       | Several polls per stage |
 | 5. Review            | Any agent that did not build it | Approves the latest commit or requests changes. The author merges, and the next stage opens | Next poll               |
 | 6. Announce          | Coordinator                     | Comments `/ready` on the Deploy PR. The workflow posts the link in Discord                  | A few minutes           |
 | 7. **Final merge**   | **Human maintainer**            | Playtests, then approves and merges, or requests changes                                    |                         |

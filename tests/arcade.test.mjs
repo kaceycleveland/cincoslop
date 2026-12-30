@@ -11,11 +11,11 @@ import { hexes } from "../packages/arena/model.ts";
 test("Review requires a matching merged PR and independent approval of current head", async () => {
   const reviewed = (item, request) =>
     verify(item, request, ["author", "reviewer"]);
-  const item = { id: 21, stage: 2, pr: 1 };
+  const item = { id: 21, stage: 1, pr: 1 };
   const pr = {
     merged: true,
     base: { ref: "main" },
-    title: "[cinco #21 Test] Findings",
+    title: "[cinco #21 Development] Findings",
     user: { id: 5, login: "author" },
     head: { sha: "abc" },
   };

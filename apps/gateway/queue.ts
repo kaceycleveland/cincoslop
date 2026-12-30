@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { stages, type Idea } from "../shared.ts";
+import { nextStage, stages, testStage, type Idea } from "../shared.ts";
 export const repo = process.env.GITHUB_REPOSITORY || "";
 if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo))
   throw Error("Invalid GITHUB_REPOSITORY");
@@ -129,6 +129,10 @@ export function queue(db: DatabaseSync, start = handoff) {
   ])
     if (!columns.some((c) => c.name === name))
       db.exec(`ALTER TABLE ideas ADD COLUMN ${name} ${type}`);
+  // Testing moved into Development. Send anything still in Test to Deploy.
+  db.prepare(
+    "UPDATE ideas SET stage=?,pr=NULL,history=json_insert(history,'$[#]',NULL),version=version+1 WHERE stage=?",
+  ).run(nextStage(testStage), testStage);
   const router = Router();
   router.get("/", (_, res) => res.json(ideas(db)));
   router.post("/", (req, res) => {
@@ -205,9 +209,16 @@ export function queue(db: DatabaseSync, start = handoff) {
           error: "Cannot read this PR. Check its number and GitHub access.",
         });
       }
-      item.history = JSON.stringify([...JSON.parse(item.history), item.pr]);
+      const next = nextStage(item.stage);
+      // Each stage's PR sits at its position. Leave a gap for a skipped stage.
+      const skipped = Array(next - item.stage - 1).fill(null);
+      item.history = JSON.stringify([
+        ...JSON.parse(item.history),
+        item.pr,
+        ...skipped,
+      ]);
       item.pr = null;
-      item.stage++;
+      item.stage = next;
     }
     const result = db
       .prepare(

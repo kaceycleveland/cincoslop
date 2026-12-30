@@ -66,3 +66,70 @@ test("Handoff dispatches the main workflow and never throws or logs the token", 
     "Agent handoff did not start: offline",
   ]);
 });
+test("Development advances straight to Deploy and older Test items move there", async (t) => {
+  Object.assign(process.env, {
+    GITHUB_REPOSITORY: "o/r",
+    AGENT_LOGINS: "author,reviewer",
+  });
+  const { queue } = await import("../apps/gateway/queue.ts?stages");
+  const db = new DatabaseSync(":memory:");
+  queue(db, async () => {});
+  const add = db.prepare(
+    "INSERT INTO ideas(title,brief,stage,pr,history) VALUES('Squish','Boop the goo.',?,?,?)",
+  );
+  add.run(1, 8, "[7]");
+  add.run(2, 9, "[5,6]");
+  add.run(4, null, "[1,2,3,4]");
+  const app = express();
+  app.use(
+    express.json(),
+    queue(db, async () => {}),
+  );
+  const row = (id) => ({
+    ...db.prepare("SELECT stage,pr,history FROM ideas WHERE id=?").get(id),
+  });
+  const moved = { stage: 3, pr: null, history: "[5,6,null]" };
+  const shipped = { stage: 4, pr: null, history: "[1,2,3,4]" };
+  assert.deepEqual(row(2), moved);
+  assert.deepEqual(row(3), shipped);
+  queue(db, async () => {});
+  assert.deepEqual(row(2), moved, "a restart changes nothing");
+
+  const real = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (!String(url).startsWith("https://api.github.com/"))
+      return real(url, options);
+    const pr = Number(String(url).match(/pulls\/(\d+)/)[1]);
+    if (String(url).includes("/reviews"))
+      return Response.json([
+        {
+          user: { id: 2, login: "reviewer" },
+          state: "APPROVED",
+          commit_id: "abc",
+        },
+      ]);
+    return Response.json({
+      merged: true,
+      base: { ref: "main" },
+      head: { sha: "abc" },
+      user: { id: 1, login: "author" },
+      title: `[cinco #1 ${pr === 8 ? "Development" : "Deploy"}] Squish`,
+    });
+  });
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const patch = async (body) =>
+    (
+      await fetch(`http://127.0.0.1:${server.address().port}/1`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    ).status;
+  assert.equal(await patch({ version: 1, advance: true }), 200);
+  assert.deepEqual(row(1), { stage: 3, pr: null, history: "[7,8,null]" });
+  assert.equal(await patch({ version: 2, pr: 10 }), 200);
+  assert.equal(await patch({ version: 3, advance: true }), 200);
+  assert.deepEqual(row(1), { stage: 4, pr: null, history: "[7,8,null,10]" });
+});

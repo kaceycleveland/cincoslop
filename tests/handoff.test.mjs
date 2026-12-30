@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextStage } from "../apps/shared.ts";
 import { claims, discord, sync } from "../scripts/handoff.mjs";
 
 const note = (id, login, body, updated_at = "a") => ({
@@ -32,7 +33,8 @@ function world(item, { prs = [], comments = {}, checks = ["success"] } = {}) {
       changes.push(data);
       const { advance, version, ...rest } = data;
       Object.assign(item, rest, { version: version + 1 });
-      if (advance) Object.assign(item, { stage: item.stage + 1, pr: null });
+      if (advance)
+        Object.assign(item, { stage: nextStage(item.stage), pr: null });
     },
     github: async (path, data) => {
       for (const [prefix, read] of Object.entries(list))
@@ -125,14 +127,14 @@ test("One run catches up on several merged stages and closes a finished game", a
       title: `[cinco #2 ${name}] Squish`,
       merged_at: "today",
     });
-  const w = world(idea({ stage: 2, coordinator: "helper" }), {
-    prs: [stage("Test", 5), stage("Deploy", 6)],
+  const w = world(idea({ stage: 1, coordinator: "helper" }), {
+    prs: [stage("Development", 5), stage("Deploy", 6)],
   });
   await sync(w);
   assert.deepEqual(
     w.issues.map((i) => [i.title, i.state]),
     [
-      ["[cinco #2 Test] Squish", "closed"],
+      ["[cinco #2 Development] Squish", "closed"],
       ["[cinco #2 Deploy] Squish", "closed"],
     ],
   );

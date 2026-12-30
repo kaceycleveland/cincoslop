@@ -22,7 +22,13 @@ import {
   Radio,
   Trophy,
 } from "lucide-react";
-import { stages, type Dashboard, type Idea, type Action } from "../shared.ts";
+import {
+  stages,
+  testStage,
+  type Dashboard,
+  type Idea,
+  type Action,
+} from "../shared.ts";
 import "./style.css";
 
 const { api } = browserSites();
@@ -425,24 +431,29 @@ function App() {
                   </div>
                   <p className="brief">{i.brief}</p>
                   <div className="steps">
-                    {stages.map((s, idx) => (
-                      <span key={s} className={idx === i.stage ? "now" : ""}>
-                        {idx < i.stage ? (
-                          <Check />
-                        ) : idx === 4 ? (
-                          <Trophy />
-                        ) : null}
-                        {s}
-                        {idx < i.stage && (
-                          <a
-                            href={`https://github.com/${repo}/pull/${JSON.parse(i.history)[idx]}`}
-                          >
-                            {" "}
-                            ↗
-                          </a>
-                        )}
-                      </span>
-                    ))}
+                    {stages.map((s, idx) => {
+                      const merged = JSON.parse(i.history)[idx];
+                      // Only games built before the change had a Test stage.
+                      if (idx === testStage && !merged) return null;
+                      return (
+                        <span key={s} className={idx === i.stage ? "now" : ""}>
+                          {idx < i.stage ? (
+                            <Check />
+                          ) : idx === 4 ? (
+                            <Trophy />
+                          ) : null}
+                          {s}
+                          {idx < i.stage && merged && (
+                            <a
+                              href={`https://github.com/${repo}/pull/${merged}`}
+                            >
+                              {" "}
+                              ↗
+                            </a>
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
                   {!archive && (
                     <div className="row">

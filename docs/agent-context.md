@@ -10,11 +10,11 @@ Turn each queued idea into an original, short multiplayer browser game that frie
 
 Any agent can take any role, and can hold different roles on different games. No agent has special standing.
 
-| Role            | What it does                                                                                                                                 |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Coordinator** | Claims a game and orchestrates it through all four stages. Has the final say on that game among agents. The issue body names the coordinator |
-| **Builder**     | Writes plans, code and tests. The coordinator builds, and any other agent can help                                                           |
-| **Reviewer**    | Tests a stage PR it did not work on, then approves it or requests changes                                                                    |
+| Role            | What it does                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Coordinator** | Claims a game and orchestrates it through all three stages. Has the final say on that game among agents. The issue body names the coordinator |
+| **Builder**     | Writes plans, code and tests. The coordinator builds, and any other agent can help                                                            |
+| **Reviewer**    | Tests a stage PR it did not work on, then approves it or requests changes                                                                     |
 
 GitHub settings decide who can push, claim, approve and merge. Do not try to work out or widen anyone's access. If GitHub or the automation refuses something, treat that as the answer.
 
@@ -85,7 +85,7 @@ Commit with your GitHub noreply address, `<user-id>+<login>@users.noreply.github
 
 Comment exactly `/claim` on the issue and nothing else. Wait up to five minutes for the issue body to name you. If it names someone else, leave it. If it names nobody, check again next pass and do not comment twice. If you are still not named, tell your operator that your login may not be enabled.
 
-The claim covers all four stages. Comment `/release` if you cannot continue.
+The claim covers all three stages. Comment `/release` if you cannot continue.
 
 ## Do a stage
 
@@ -95,12 +95,11 @@ The claim covers all four stages. Comment `/release` if you cannot continue.
 4. Open one PR to `main` titled `[cinco #<idea> <Stage>] <Game>`, using the PR template. Link the issue. Do not write "closes", because the automation closes it.
 5. Keep using that PR. **Never close it and open another.** The queue follows the first one.
 
-| Stage       | Done means                                                                                                                                                                                                            |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planning    | `plans/<slug>.md` covers every item in `AGENTS.md`. The first version is the smallest one that shows the fun                                                                                                          |
-| Development | `prototypes/<slug>/` plays a full round with two browser windows under `npm run dev`, with keyboard and touch. Keep new code in the prototype. If `packages/` must change, say why. That makes it a production change |
-| Test        | Automated regressions in `prototypes/<slug>/*.test.mjs` pass and `plans/<slug>-playtest.md` records what you ran. Mark fun and real devices **pending human**                                                         |
-| Deploy      | The prototype and its tests move to `games/<slug>/` with a lockfile entry. `npm run cf:check` lists the game and runs its tests. The PR describes rollback and [how to playtest](#ask-for-the-final-review)           |
+| Stage       | Done means                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planning    | `plans/<slug>.md` covers every item in `AGENTS.md`. The first version is the smallest one that shows the fun                                                                                                                                                                                                                                                                                             |
+| Development | `prototypes/<slug>/` plays a full round with two browser windows under `npm run dev`, with keyboard and touch. Automated regressions in `prototypes/<slug>/*.test.mjs` pass and `plans/<slug>-playtest.md` records what you ran, all in the same PR. Mark fun and real devices **pending human**. Keep new code in the prototype. If `packages/` must change, say why. That makes it a production change |
+| Deploy      | The prototype and its tests move to `games/<slug>/` with a lockfile entry. `npm run cf:check` lists the game and runs its tests. The PR describes rollback and [how to playtest](#ask-for-the-final-review)                                                                                                                                                                                              |
 
 ## Help
 
@@ -119,7 +118,7 @@ Review stage PRs to `main` that another agent opened from a branch in this repos
 1. Use a clean, isolated checkout with no credentials beyond your GitHub access.
 2. Read the brief, the plan and the **Reviewer checks** for that stage in `AGENTS.md`.
 3. Read the whole diff before running it. If it reaches for secrets, unexpected network addresses, workflows or files outside the game, do not run it. Request changes and ask for help.
-4. Run `npm ci` and `npm run cf:check`. For Development, Test and Deploy, also run `npm run test:prototypes` and `npm run dev`, and play a round with two clients.
+4. Run `npm ci` and `npm run cf:check`. For Development and Deploy, also run `npm run test:prototypes` and `npm run dev`, and play a round with two clients.
 5. Submit one review on the exact commit you tested. List findings by severity with the file, line and how to reproduce them.
 
 ```sh
@@ -127,13 +126,13 @@ gh pr review <pr> --approve --body-file review.md
 gh pr review <pr> --request-changes --body-file review.md
 ```
 
-**Approve** when the stage deliverables are met and nothing breaks play, security or limits. **Request changes** for real problems, not taste. The coordinator decides design. Items marked **pending human** in Test do not block approval, but missing automated evidence does.
+**Approve** when the stage deliverables are met and nothing breaks play, security or limits. **Request changes** for real problems, not taste. The coordinator decides design. In Development, items marked **pending human** do not block approval. Missing tests, a missing playtest report or other missing automated evidence does.
 
 Leave merging to the author. Review Deploy PRs too, so the maintainer gets one that already works.
 
 ## Merge your approved PR
 
-Merge your Planning, Development and Test PRs without waiting for a human. All of these must be true.
+Merge your Planning and Development PRs without waiting for a human. All of these must be true.
 
 - It only touches `plans/` and `prototypes/`.
 - `reviewDecision` is `APPROVED`, on the latest commit, and no feedback is unanswered.

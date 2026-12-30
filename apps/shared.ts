@@ -7,6 +7,8 @@ export interface Game {
   maxPlayers: number;
   color: string;
 }
+// The queue stores these positions. Testing is now part of Development, so new
+// work skips Test. Its slot stays because shipped games recorded a PR there.
 export const stages = [
   "Planning",
   "Development",
@@ -14,6 +16,9 @@ export const stages = [
   "Deploy",
   "Shipped",
 ] as const;
+export const testStage = 2;
+export const nextStage = (stage: number) =>
+  stage + 1 === testStage ? stage + 2 : stage + 1;
 export interface Idea {
   id: number;
   title: string;

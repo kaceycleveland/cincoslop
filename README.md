@@ -23,7 +23,7 @@ Open [localhost:3000](http://localhost:3000), select **Local admin**, start a se
 ## Operate the arcade
 
 - **Games** shows every deployed game, availability, rules and player counts. Guests can browse. Discord users can play.
-- **Workshop** lets admins submit, edit, archive or restore ideas, attach stage PRs and verify independent review. The [agent guide](AGENTS.md) describes the four stages and [handoff setup](docs/agents.md) connects GitHub.
+- **Workshop** lets admins submit, edit, archive or restore ideas, attach stage PRs and verify independent review. The [agent guide](AGENTS.md) describes the three stages and [handoff setup](docs/agents.md) connects GitHub.
 - **Servers** starts, stops and replaces a container per game. Maintenance disconnects non-admins and pauses their joins. Admins can still test.
 - **[VM walkthrough](docs/vm.md)** covers DNS, TLS, Discord, container deployment, updates and recovery.
 
