@@ -1,0 +1,31 @@
+# Rift Rivals • Development playtest
+
+Draft, 2026-12-30 UTC. [Development #49](https://github.com/kaceycleveland/cincoslop/issues/49) follows [Planning #46](https://github.com/kaceycleveland/cincoslop/pull/46). Tested prototype commit `f945cad2d3698e31185514b4e740268d4b4b59cb` on `2c1f7f53a4d4bcd95cf324cb0274df8fc108c278`. All participants were automated local clients.
+
+## Bugs and controls
+
+**Pass for the cases below.** Node 24.24.0 and npm 11.21.3 ran in a clean Linux sandbox with a temporary home and local database. Ran `npm ci` offline from the lockfile, `npm run format` (discarded unrelated Spider Tag table formatting), `npm run test:prototypes` (14 passed), `npm run cf:check` (91 passed and local dry run exited successfully), and `npm run dev`. The first build exposed an overly broad ability type. Preserving the literal fighter definitions fixed it.
+
+- Start a fresh local preview and run `node prototypes/rift-rivals/browser-check.mjs` in the same loopback environment with matching `PORT`. This optional script resolves separately installed Playwright Core 1.62.1 and @sparticuz/chromium 158.0.1 via `NODE_PATH`. Screenshots go in ignored `test-results/`. Separate isolated command sessions initially could not reach each other. Running the browser and actual gateway together fixed the harness.
+- Chromium 158.0.8127.0, desktop 920 × 640, touch emulation 360 × 640 and 640 × 360. The synthetic admin started the arena through the dashboard origin. A player received 403 for the same request. Both loaded the game at its local subdomain through the normal session gate. Independent touches moved and fired simultaneously, tapping Mark set its timer, and refreshing during combat restored the same seat. All five touch targets measured at least 44 × 44 CSS pixels and were clear of the board in both orientations. The portrait board was 354 × 265.5 and the landscape board was 416 × 312.
+- Glint used keyboard movement, mouse aim, held fire and abilities against a largely stationary Slip. Jade won 3–0 in 175, 185 and 185 fight ticks. Both players chose upgrades twice. Rematch reset scores and returned to the lobby. Lumen and Cairn joined for 2v2. With all four clients stationary, the shrinking zone knocked out the last Jade fighter at tick 745 (37.25 seconds), awarding Rose the round. This checks passive stalling in one composition only. The draft screenshot initially caught a blank canvas during resizing. Waiting two animation frames before capture fixed the evidence and the rerun reproduced both modes.
+- Direct socket tests rejected duplicate tabs, forged HP, binary JSON, oversized packets, replayed actions and an input flood. Seats three and four could watch an active duel. Attempts five through eleven were rejected. An existing identity rejoined its reserved seat. Direct arena binary rejection is separate from the gateway's conversion to text.
+- Simulations covered practice without score, three waiting, frozen countdown, collision, held input expiry, all four kits, mote tie breaks, double KO, HP fraction ties, three wins, seven draws, draft locks, deterministic defaults, a draft reconnect and fresh rematch state.
+- Disconnects immediately neutralize inputs. At the 200th tick, an expired seat forfeits only to an opponent currently connected. Simultaneous team expiry or no connected opponent at first expiry gives a draw. In staggered departures the later reservation retains its own deadline. When everyone expires, match state clears. The suite reproduces a ten-tick stagger and a return after 199 ticks.
+- Each tick establishes movement and dodge first. A dodge accepted on tick 1 blocks fighter hits on ticks 1–4. Aegis activates on tick 5 before fighter damage. New shields absorb summed fighter damage, then healing, remaining damage and unshieldable zone damage combine before a single HP clamp and KO decision. Regressions exercise simultaneous lethal hits, healing through otherwise lethal damage, shielding and zone damage during a dodge.
+
+**Untested in this draft.** Full four-player match through its final draft, server restart during a match, disconnect on the scoring tick, every upgrade combination and long-run tuning. Recheck these after contributions. The active roster and scores are in memory only.
+
+## Novelty
+
+**Pass for mechanics observed.** In the duel, holding a line with Glint's bolts and pool earned a round, followed by a choice of three cards before switching spawn sides. Gungame changes weapons automatically after eliminations. In the team round, waiting out the shrinking garden cost HP and the team with a surviving fighter scored. Orbit Bump eliminates individual players at the edge. Here a partner can rescue a damaged ally with Beacon or share a shield, while the zone still drains HP. Human cooperation needs a separate session.
+
+## Fun and devices
+
+**Pending human.** Have at least two people play three rounds, then try four people with physical phones. Record the longest wait, a moment of frustration, what made players laugh, whether they chose a rematch and one change to retest. Ask whether the zone pressures defensive pairs and whether the player can see incoming attacks while aiming. No human enjoyment, physical-device or balance claim.
+
+## Directives and recommendation
+
+**Pass for local checks.** The preview builds original Three.js geometry, procedural canvas art and an original SVG using existing dependencies. Local login supplies synthetic identities through the existing gateway. Production Discord and administrative paths are unchanged and no live services were exercised. The server owns the four seats, scores, damage, cooldowns, offers and timers. Strict input messages have a 512-byte limit, bounded rates and epoch and sequence checks. The release build excluded the prototype and reported 7 domains, 26 files and largest asset 582 KiB. The preview built a 556,661-byte game JS bundle and 4,417-byte CSS file.
+
+**Keep in draft.** Leave the second mirrored pillar layout, teammate build display and reduced-motion polish for the contribution round. Rerun the critical scenarios on the combined build before independent review. Rollback consists of reverting the prototype and report. No release configuration changed.
