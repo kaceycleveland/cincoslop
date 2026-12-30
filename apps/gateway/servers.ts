@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
+import { Resolver } from "node:dns/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { catalog, required } from "../config.ts";
 import type { Action, Status } from "../shared.ts";
@@ -18,9 +19,15 @@ export const address = (slug: string) =>
   local ? "127.0.0.1:" + port(slug) : "cincoslop-game-" + slug + ":9000";
 export const key = (slug: string) =>
   createHmac("sha256", token).update(slug).digest("hex");
+// Offline games have no container, so Docker asks the host's DNS about them. A
+// slow answer would hold one of Node's four lookup threads and hide the games
+// that are running. This resolver does not use those threads.
+const resolver = new Resolver({ timeout: 1000, tries: 1 });
 export async function status(slug: string): Promise<Status> {
   try {
-    const response = await fetch("http://" + address(slug) + "/health", {
+    const [name, gamePort] = address(slug).split(":");
+    const ip = local ? name : (await resolver.resolve4(name))[0];
+    const response = await fetch("http://" + ip + ":" + gamePort + "/health", {
       signal: AbortSignal.timeout(1200),
       headers: { authorization: "Bearer " + key(slug) },
     });

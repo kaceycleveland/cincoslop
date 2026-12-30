@@ -150,8 +150,9 @@ app.post("/api/servers/:slug/:action", async (req, res) => {
     await control(slug, action);
     res.sendStatus(200);
   } catch {
+    // Cloudflare replaces 502 responses, including their CORS headers.
     res
-      .status(502)
+      .status(503)
       .json({ error: "Server action failed. Check controller logs." });
   }
 });
