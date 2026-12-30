@@ -1,0 +1,453 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+// This optional developer harness uses browser tooling installed outside the repo.
+// All requests and synthetic identities stay on the fresh local preview.
+const deps = process.env.NO_SEE_BROWSER_DEPS;
+if (!deps)
+  throw Error("Set NO_SEE_BROWSER_DEPS to an isolated browser-tool directory");
+const require = createRequire(resolve(deps, "package.json"));
+const { chromium: pw } = require("playwright-core");
+const { default: chromium } = require("@sparticuz/chromium");
+import { writeFile } from "node:fs/promises";
+const port = Number(process.env.NO_SEE_TEST_PORT || 18437),
+  api = `http://api.cinco.localhost:${port}`,
+  dash = `http://cinco.localhost:${port}`,
+  game = `http://no-see.cinco.localhost:${port}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, label, ms = 12000) {
+  let end = Date.now() + ms;
+  while (Date.now() < end) {
+    const x = await fn();
+    if (x) return x;
+    await sleep(25);
+  }
+  throw Error("timeout: " + label);
+}
+const args = [
+  ...chromium.args.filter(
+    (x) =>
+      x !== "--single-process" &&
+      x !== "--disable-web-security" &&
+      x !== "--disable-site-isolation-trials" &&
+      !x.startsWith("--disable-features="),
+  ),
+  "--host-resolver-rules=MAP *.cinco.localhost 127.0.0.1, MAP cinco.localhost 127.0.0.1",
+  "--no-proxy-server",
+  "--disable-background-timer-throttling",
+  "--disable-renderer-backgrounding",
+];
+const browser = await pw.launch({
+  executablePath: await chromium.executablePath(),
+  args,
+  headless: true,
+  timeout: 20000,
+});
+const desktop = await browser.newContext({
+  viewport: { width: 800, height: 540 },
+  deviceScaleFactor: 1,
+});
+const mobile = await browser.newContext({
+  viewport: { width: 680, height: 410 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 1.3,
+  reducedMotion: "reduce",
+});
+// Force context creation to request no MSAA only for this test; actual app
+// detects the actual returned context and activates its bundled FXAA pass.
+await mobile.addInitScript(() => {
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (t, o) {
+    return get.call(this, t, /^webgl/.test(t) ? { ...o, antialias: false } : o);
+  };
+});
+const a = await desktop.newPage(),
+  b = await mobile.newPage(),
+  cdp = await mobile.newCDPSession(b);
+const errors = [],
+  badHttp = [],
+  leaks = [],
+  interactions = [];
+function watch(page, id) {
+  let x = {
+    page,
+    id,
+    frame: null,
+    frames: 0,
+    history: [],
+    sent: [],
+    firstSocket: null,
+  };
+  page.on("pageerror", (e) => errors.push(`${id}: ${e}`));
+  page.on("response", (r) => {
+    if (r.status() >= 400 && r.url().startsWith(game))
+      badHttp.push([r.status(), r.url()]);
+  });
+  page.on("websocket", (s) => {
+    if (!s.url().endsWith("/socket")) return;
+    x.firstSocket = s;
+    s.on("framereceived", (e) => {
+      try {
+        const f = JSON.parse(e.payload.toString());
+        if (!("driving" in f)) return;
+        x.frame = f;
+        x.history.push(f);
+        x.frames++;
+        if (
+          f.driving &&
+          (f.road !== null ||
+            ["route", "seed", "car", "x", "z", "gaps"].some((k) => k in f))
+        )
+          leaks.push({ id, epoch: f.epoch });
+      } catch (e) {
+        errors.push(String(e));
+      }
+    });
+    s.on("framesent", (e) => {
+      try {
+        x.sent.push(JSON.parse(e.payload.toString()));
+      } catch {}
+    });
+  });
+  return x;
+}
+const A = watch(a, "desktop"),
+  B = watch(b, "mobile");
+const state = (x, p, l) => x.frame?.phase === p && x.frame.leg === l;
+async function admin(action) {
+  return await a.evaluate(
+    async (url) =>
+      (
+        await fetch(url, {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        })
+      ).status,
+    api + "/api/servers/no-see/" + action,
+  );
+}
+const mobilePoints = {};
+async function buttons() {
+  for (const code of ["left", "right", "straight", "brake", "now"]) {
+    const l = b.locator(`nav button[data-code="${code}"]`);
+    if (await l.count()) {
+      const z = await l.boundingBox();
+      if (z)
+        mobilePoints[code] = { x: z.x + z.width / 2, y: z.y + z.height / 2 };
+    }
+  }
+}
+let touching = false;
+async function touchStart(points) {
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: points.map((p, i) => ({ ...p, id: i + 1 })),
+  });
+  touching = true;
+}
+async function touchEnd() {
+  if (!touching) return;
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  touching = false;
+}
+const key = { left: "a", right: "d", straight: "w", brake: "s", now: "Space" };
+async function call(x, code, epoch) {
+  if (x.frame?.phase !== "run" || x.frame.epoch !== epoch || x.frame.driving)
+    return false;
+  if (x === A) {
+    await a.keyboard.press(key[code]);
+  } else {
+    const p = mobilePoints[code];
+    assert(p, "mobile button " + code);
+    await touchStart([p]);
+    await touchEnd();
+  }
+  interactions.push({ id: x.id, as: "passenger", code, epoch });
+  return true;
+}
+async function drive(x, turn, gas, epoch, old) {
+  if (x.frame?.phase !== "run" || x.frame.epoch !== epoch || !x.frame.driving)
+    return old;
+  if (turn === old.turn && gas === old.gas) return old;
+  if (x === A) {
+    const prev = new Set([
+        ...(old.gas ? ["straight"] : []),
+        ...(old.turn ? [old.turn] : []),
+      ]),
+      next = new Set([...(gas ? ["straight"] : []), ...(turn ? [turn] : [])]);
+    for (const k of prev) if (!next.has(k)) await a.keyboard.up(key[k]);
+    for (const k of next) if (!prev.has(k)) await a.keyboard.down(key[k]);
+  } else {
+    await touchEnd();
+    const points = [];
+    if (gas) points.push(mobilePoints.straight);
+    if (turn) points.push(mobilePoints[turn]);
+    if (points.length) await touchStart(points);
+  }
+  interactions.push({ id: x.id, as: "driver", turn, gas, epoch });
+  return { turn, gas };
+}
+async function release(x) {
+  if (x === A) {
+    for (const k of ["a", "d", "w", "s"]) await a.keyboard.up(k);
+  } else await touchEnd();
+}
+// Driver loop receives only its own frame, never passenger coordinates or route.
+async function driver(x, epoch) {
+  let old = { turn: "", gas: false };
+  let lastLog = 0;
+  try {
+    while (x.frame?.epoch === epoch && x.frame.phase === "run") {
+      const f = x.frame;
+      const turn = ["left", "right"].includes(f.active) ? f.active : "";
+      const gas = f.active !== "brake";
+      old = await drive(x, turn, gas, epoch, old);
+      if (Date.now() - lastLog > 4000) {
+        lastLog = Date.now();
+        console.log(
+          "DRIVER",
+          x.id,
+          "leg",
+          f.leg,
+          "gate",
+          f.gates,
+          "speed",
+          f.speed.toFixed(1),
+          "call",
+          f.active,
+          "gas",
+          old.gas,
+        );
+      }
+      await sleep(20);
+    }
+  } finally {
+    await release(x);
+  }
+}
+// Passenger loop uses only its own road frame. It cannot send vehicle input.
+// Inertia/latency deadband prompts STRAIGHT ahead of the desired center.
+async function passenger(x, epoch) {
+  let nextTime = 0;
+  try {
+    while (x.frame?.epoch === epoch && x.frame.phase === "run") {
+      const f = x.frame;
+      if (!f.road) throw Error("passenger lacks road");
+      const dx = (f.road.gaps[f.gates] ?? 0) - f.road.x;
+      const approaching = f.gates < 5;
+      const desired =
+        !approaching || Math.abs(dx) < 1.0
+          ? "straight"
+          : dx < 0
+            ? "left"
+            : "right";
+      if (Date.now() >= nextTime) {
+        let command = null;
+        if (desired === "straight") {
+          if (
+            f.active === "left" ||
+            f.active === "right" ||
+            f.active === "brake"
+          )
+            command = "straight";
+        } else if (f.active !== desired) {
+          command = f.preview === desired ? "now" : desired;
+        }
+        if (command && (await call(x, command, epoch))) {
+          nextTime = Date.now() + 200;
+        }
+      }
+      await sleep(30);
+    }
+  } finally {
+    await release(x);
+  }
+}
+let started = false;
+try {
+  console.log("CHROME", browser.version());
+  await a.goto(api + "/auth/login");
+  await a.goto(dash);
+  assert.equal(await admin("start"), 200);
+  started = true;
+  await b.goto(api + "/auth/login?role=player");
+  await b.goto(dash);
+  const games = await a.evaluate(
+    async (url) => await (await fetch(url, { credentials: "include" })).json(),
+    api + "/api/dashboard",
+  );
+  assert(games.games.some((g) => g.slug === "no-see" && g.running));
+  console.log("dashboard discovery and local admin start PASS");
+  await a.goto(game);
+  await until(() => A.frame, "desktop frame");
+  await b.goto(game);
+  await until(
+    () => A.frame?.seats.length === 2 && B.frame?.seats.length === 2,
+    "two seats",
+  );
+  assert(A.frame.driving && !B.frame.driving);
+  await until(
+    async () =>
+      (await a.locator("#ready").isVisible()) &&
+      (await b.locator("#ready").isVisible()),
+    "ready controls",
+  );
+  await a.locator("#ready").click({ timeout: 4000 });
+  await b.locator("#ready").tap({ timeout: 4000 });
+  console.log(
+    "AA",
+    await a.locator("#canvas").getAttribute("data-aa"),
+    await b.locator("#canvas").getAttribute("data-aa"),
+  );
+  assert.equal(await a.locator("#canvas").getAttribute("data-aa"), "MSAA");
+  assert.equal(await b.locator("#canvas").getAttribute("data-aa"), "FXAA");
+  for (let leg = 1; leg <= 2; leg++) {
+    await until(
+      () =>
+        state(A, "run", leg) &&
+        state(B, "run", leg) &&
+        A.frame.epoch === B.frame.epoch,
+      `leg ${leg} ready`,
+      20000,
+    );
+    const d = A.frame.driving ? A : B,
+      p = A.frame.driving ? B : A;
+    assert.equal(d.frame.road, null);
+    assert(p.frame.road);
+    await buttons();
+    while (d.frame.results.length < leg || p.frame.results.length < leg) {
+      await until(
+        () =>
+          (d.frame.results.length >= leg && p.frame.results.length >= leg) ||
+          (state(d, "run", leg) &&
+            state(p, "run", leg) &&
+            d.frame.epoch === p.frame.epoch),
+        "leg control or results",
+        12000,
+      );
+      if (d.frame.results.length >= leg && p.frame.results.length >= leg) break;
+      const epoch = d.frame.epoch;
+      console.log("RUN START", leg, d.id, p.id, "epoch", epoch);
+      await Promise.all([driver(d, epoch), passenger(p, epoch)]);
+      console.log(
+        "LEG SEGMENT",
+        leg,
+        JSON.stringify(d.frame.results),
+        "phase",
+        d.frame.phase,
+        "hits",
+        d.frame.hits,
+      );
+    }
+    assert.deepEqual(A.frame.results, B.frame.results);
+    assert(A.frame.results[leg - 1].finished);
+    assert.equal(A.frame.results[leg - 1].gates, 5);
+    if (leg === 1) {
+      assert(!d.frame.driving && p.frame.driving);
+      assert.equal(p.frame.road, null);
+    }
+  }
+  await until(
+    () => A.frame.phase === "results" && B.frame.phase === "results",
+    "both results",
+  );
+  const summaryTitle = A.frame.results.every((r) => !r.hits)
+    ? "Clean Run"
+    : "Both across";
+  assert.equal(await a.locator("#title").textContent(), summaryTitle);
+  assert.equal(await b.locator("#title").textContent(), summaryTitle);
+  assert.equal(leaks.length, 0);
+  assert(
+    B.sent.some((m) => m.type === "drive" && m.pedal === 1 && m.turn !== 0),
+    "actual simultaneous touch gas and steer frame",
+  );
+  assert(
+    A.sent.some((m) => m.type === "drive" && m.pedal === 1 && m.turn !== 0),
+    "actual keyboard gas and steer frame",
+  );
+  assert.equal(errors.length, 0);
+  assert.equal(badHttp.length, 0);
+  assert(
+    interactions.some(
+      (v) => v.id === "mobile" && v.as === "driver" && v.turn && v.gas,
+    ),
+  );
+  assert(
+    interactions.some(
+      (v) => v.id === "mobile" && v.as === "passenger" && v.code === "now",
+    ),
+  );
+  assert(
+    interactions.some(
+      (v) => v.id === "desktop" && v.as === "passenger" && v.code === "now",
+    ),
+  );
+  console.log(
+    "PASS RESULTS",
+    JSON.stringify(A.frame.results),
+    "frames",
+    A.frames,
+    B.frames,
+    "interactions",
+    interactions.length,
+    "leaks",
+    leaks.length,
+    "errors",
+    errors.length,
+    "badHttp",
+    badHttp.length,
+  );
+  if (process.env.NO_SEE_EVIDENCE)
+    await writeFile(
+      process.env.NO_SEE_EVIDENCE,
+      JSON.stringify(
+        {
+          results: A.frame.results,
+          frames: [A.frames, B.frames],
+          interactions,
+          leaks,
+          errors,
+          badHttp,
+        },
+        null,
+        2,
+      ),
+    );
+} catch (e) {
+  console.error(
+    "FAIL",
+    e.stack,
+    "A",
+    JSON.stringify(A.frame),
+    "B",
+    JSON.stringify(B.frame),
+    "errors",
+    errors,
+    "http",
+    badHttp,
+    "interactions",
+    interactions.slice(-15),
+  );
+  process.exitCode = 1;
+} finally {
+  if (started) {
+    try {
+      await a.goto(dash, { waitUntil: "domcontentloaded", timeout: 5000 });
+      const stopped = await admin("stop");
+      console.log("LOCAL ADMIN STOP", stopped);
+      assert.equal(stopped, 200);
+    } catch {
+      console.error(
+        "Local admin stop check incomplete; outer local process cleanup will run",
+      );
+    }
+  }
+  await Promise.race([browser.close(), sleep(2500)]);
+  process.exit(process.exitCode ?? 0);
+}

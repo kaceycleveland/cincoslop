@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+<title>No See — the lighthouse crossing</title>
+<defs>
+<linearGradient id="sky" x2="0" y2="1">
+<stop stop-color="#07192e"/><stop offset=".46" stop-color="#467497"/><stop offset=".61" stop-color="#fda56c"/><stop offset=".62" stop-color="#275369"/><stop offset="1" stop-color="#091827"/>
+</linearGradient>
+<linearGradient id="deck" x2="0" y2="1"><stop stop-color="#496380"/><stop offset="1" stop-color="#0c1624"/></linearGradient>
+<g id="side">
+<path d="M393 269 0 340v30l393-98" fill="#78a4ad"/>
+<path d="M100 343V94h72M258 303V197h39M340 281V241h19" stroke="#0c1c2a" stroke-width="9" fill="none"/>
+<path d="M124 103h50m91 102h34m44 44h18" stroke="#ffcb78" stroke-width="9"/>
+<path d="m365 281-260 169h66zm-31 5-312 151 90-8z" fill="#ff8f50" opacity=".52"/>
+<path d="M370 275 223 450h32z" fill="#f2d7a1"/>
+</g>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v450H0z"/>
+<circle cx="604" cy="138" r="55" fill="#ffecb0"/>
+<path fill="#305071" d="M0 210 149 164l88 66 28-11 71 45 130-17 96-41 39 11 109-85 90 71v68H0z"/>
+<path fill="#172d42" d="M0 154 123 257l50-27 111 29 230 8 149-22 47-41 90-39v107H0z"/>
+<path fill="url(#deck)" d="M378 270 0 370v80h800v-80L422 270z"/>
+<use href="#side"/><use href="#side" transform="translate(800) scale(-1 1)"/>
+<path fill="none" stroke="#8affe2" stroke-width="6" d="M349 300v-49h85v49"/>
+<path fill="#ff753e" d="M435 277h97v25h-97zM278 277h70v25h-70z"/>
+<path fill="#14657a" d="M0 450 86 397Q400 368 714 397l86 53z"/>
+<path fill="#dfefec" d="M371 450l14-67h30l14 67"/>
+<text x="400" y="161" text-anchor="middle" font-family="Arial,sans-serif" font-size="101" letter-spacing="-5" font-weight="900" font-style="italic" fill="#061626" stroke="#061626" stroke-width="10">NO SEE</text>
+<text x="400" y="157" text-anchor="middle" font-family="Arial,sans-serif" font-size="101" letter-spacing="-5" font-weight="900" font-style="italic" fill="#ffbd63">NO SEE</text>
+</svg>
