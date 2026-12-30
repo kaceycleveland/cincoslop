@@ -1,0 +1,9 @@
+{
+  "slug": "rift-rivals",
+  "name": "Rift Rivals",
+  "genre": "Team arena brawler",
+  "pitch": "Build a duo in a floating garden. Push rivals into a prism pool or save your partner with a perfectly timed shield.",
+  "rules": "Choose a fighter and ready up for 1v1 or 2v2. Move with WASD or arrows, aim and hold click to attack. Cast with Q and E, dodge with Space or use the touch controls. Stay inside the shrinking garden, draft between rounds and win three.",
+  "color": "#34e9bc",
+  "maxPlayers": 4
+}
