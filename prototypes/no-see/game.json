@@ -1,0 +1,9 @@
+{
+  "slug": "no-see",
+  "name": "No See",
+  "genre": "Co-op driving",
+  "maxPlayers": 2,
+  "color": "#ffae51",
+  "pitch": "One wheel, two friends. Only the passenger can see the road through the storm.",
+  "rules": "Use WASD, arrows or touch. Driver follows calls with gas, brake and steering. Passenger stages left or right, then taps NOW (Space). Up calls straight, down calls brake. Clear five gaps in 40 seconds and swap seats. Finish both legs together."
+}
