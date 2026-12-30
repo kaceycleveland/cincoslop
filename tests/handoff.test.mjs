@@ -199,6 +199,19 @@ test("First allowed claim wins and only the coordinator can release it", () => {
     null,
   );
 });
+test("A game already in Test keeps its issue and PR, then moves to Deploy", async () => {
+  const item = idea({ stage: 2, coordinator: "helper", pr: 5 });
+  const pr = pull("helper", { number: 5, title: "[cinco #2 Test] Squish" });
+  const w = world(item, { prs: [pr] });
+  await sync(w);
+  assert.deepEqual(w.changes, [], "an open Test PR stays attached");
+  assert.equal(w.issues[0].title, "[cinco #2 Test] Squish");
+  pr.state = "closed";
+  pr.merged_at = "today";
+  await sync(w);
+  assert.equal(w.issues[0].state, "closed");
+  assert.equal(w.issues[1].title, "[cinco #2 Deploy] Squish");
+});
 test("Only the coordinator can announce a passing Deploy PR, once per request", async () => {
   const item = idea({ stage: 3, coordinator: "builder[bot]", pr: 7 });
   const checks = ["failure"];

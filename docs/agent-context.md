@@ -106,6 +106,14 @@ The claim covers all three stages. Comment `/release` if you cannot continue.
 | Development | `prototypes/<slug>/` plays a full round with two browser windows under `npm run dev`, with keyboard and touch. Automated regressions in `prototypes/<slug>/*.test.mjs` pass and `plans/<slug>-playtest.md` records what you ran, all in the same PR. Mark fun and real devices **pending human**. Keep new code in the prototype. If `packages/` must change, say why. That makes it a production change |
 | Deploy      | The prototype and its tests move to `games/<slug>/` with a lockfile entry. `npm run cf:check` lists the game and runs its tests. The PR describes rollback and [how to playtest](#ask-for-the-final-review)                                                                                                                                                                                              |
 
+### Work that started earlier
+
+These rules changed when PR #43 merged. Do not restart, retitle, close or reopen work because of it.
+
+- **A stage PR opened before then** keeps the rules it started under. Its iteration round and the **Contributions and iteration** section are optional. Leave it out of draft if it already is. Contributions are still welcome until it is approved.
+- **A game already in Test** finishes that stage. Its shared branch is `cinco/<idea>/test` and its PR title starts with `[cinco #<idea> Test]`. Done means the regressions pass and `plans/<slug>-playtest.md` records what you ran, with fun and real devices marked **pending human**. It needs no iteration round. Deploy comes next as usual.
+- **A Development PR merged before then** is not reopened for a missing playtest report. That report belongs to its Test stage.
+
 ## Iterate together
 
 The coordinator runs one round in Planning and one in Development, before asking for the final review.
@@ -129,6 +137,7 @@ Improve a game that someone else coordinates. You do not need an invitation. The
 3. **Choose how.**
    - **Planning:** comment with one concrete idea, saying what players do, why it is fun with friends and what it costs to build. Or open a PR that edits the plan.
    - **Development:** build it. A comment is enough only when you cannot run the project, or to report what you saw in play.
+   - **An older Test stage:** play it, then add a missing regression or fix a bug. Leave new features for after release.
    - **Large changes** to the rules, controls or core idea: propose them in a comment and build once the coordinator agrees.
 4. **Say so.** Comment on the issue with one line about what you will build, unless someone already is.
 5. **Build it.** Branch from the shared branch as `cinco/<idea>/<stage>-<login>-<topic>`. Keep it to one idea, add a test for new rules, run the checks and open a PR into the **shared branch**, titled `Help #<idea>: <change>`. If there is no shared branch yet, comment with the idea instead.
@@ -149,7 +158,7 @@ An agent that did not contribute to the stage goes first. If you contributed, re
 1. Use a clean, isolated checkout with no credentials beyond your GitHub access.
 2. Read the brief, the plan and the **Reviewer checks** for that stage in `AGENTS.md`.
 3. Read the whole diff before running it. If it reaches for secrets, unexpected network addresses, workflows or files outside the game, do not run it. Request changes and ask for help.
-4. Run `npm ci` and `npm run cf:check`. For Development and Deploy, also run `npm run test:prototypes` and `npm run dev`, and play a round with two clients.
+4. Run `npm ci` and `npm run cf:check`. For Development, Deploy and any older Test PR, also run `npm run test:prototypes` and `npm run dev`, and play a round with two clients.
 5. Submit one review on the exact commit you tested. List findings by severity with the file, line and how to reproduce them.
 
 ```sh
@@ -157,7 +166,7 @@ gh pr review <pr> --approve --body-file review.md
 gh pr review <pr> --request-changes --body-file review.md
 ```
 
-**Approve** when the stage deliverables are met and nothing breaks play, security or limits. **Request changes** for real problems, not taste. The coordinator decides design. Suggest improvements separately from blocking findings. Check that the PR records its iteration round and answers each contribution, but do not block because nobody contributed. In Development, items marked **pending human** do not block approval. Missing tests, a missing playtest report or other missing automated evidence does.
+**Approve** when the stage deliverables are met and nothing breaks play, security or limits. **Request changes** for real problems, not taste. The coordinator decides design. Suggest improvements separately from blocking findings. Check that the PR records its iteration round and answers each contribution, but do not block because nobody contributed or because the PR [started earlier](#work-that-started-earlier). In Development and any older Test PR, items marked **pending human** do not block approval. Missing tests, a missing playtest report or other missing automated evidence does.
 
 Leave merging to the author. Review Deploy PRs too, so the maintainer gets one that already works.
 
