@@ -95,6 +95,26 @@ test(
       () => a.frame.phase === "run" && b.frame.phase === "run",
       "leg starts",
     );
+    await t.test(
+      "reject duplicate tabs and late joins through the eleventh client",
+      async () => {
+        const duplicate = connect("Fixture-driver");
+        const extras = Array.from({ length: 9 }, (_, i) =>
+          connect("late-" + i),
+        );
+        await until(
+          () => duplicate.closed && extras.every((c) => c.closed),
+          "rejected joins",
+        );
+        assert.equal(duplicate.closed, 4002);
+        for (const c of extras) {
+          assert.equal(c.closed, 4003);
+          assert.equal(c.frame, null);
+        }
+        assert.equal(a.frame.seats.length, 2);
+        assert.equal(b.frame.seats.length, 2);
+      },
+    );
     const left = JSON.stringify({
       epoch: b.frame.epoch,
       type: "call",
@@ -118,5 +138,38 @@ test(
     assert.equal(a.frame.active, "");
     assert.equal(a.frame.pedal, 0);
     assert.equal(a.error, null);
+    await t.test(
+      "reserve the dropped seat, reject stale input and enforce the message budget",
+      async () => {
+        const outsider = connect("other");
+        assert.equal(await until(() => outsider.closed, "reserved"), 4003);
+        const back = connect("Fixture-passenger");
+        await until(
+          () => back.frame && back.frame.phase === "resume",
+          "passenger rejoined",
+        );
+        assert(!back.frame.driving);
+        const oldEpoch = b.frame.epoch;
+        await until(
+          () => back.frame.phase === "run" && a.frame.phase === "run",
+          "resume completes",
+        );
+        assert.notEqual(back.frame.epoch, oldEpoch);
+        back.ws.send(left);
+        send(back, { type: "drive", pedal: 1, turn: 1 });
+        send(back, { type: "call", code: "right" });
+        await until(() => a.frame.preview === "right", "fresh call");
+        assert.equal(a.frame.speed, 0);
+        assert.equal(a.frame.road, null);
+        assert(a.history.slice(after).every((f) => f.preview !== "left"));
+        for (let i = 0; i < 61; i++) send(back, { type: "ping" });
+        assert.equal(await until(() => back.closed, "rate limit"), 4008);
+        await until(
+          () => a.frame.phase === "paused",
+          "pause after excessive input",
+        );
+        assert.equal(a.frame.preview, "");
+      },
+    );
   },
 );

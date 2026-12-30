@@ -286,6 +286,13 @@ try {
   console.log("dashboard discovery and local admin start PASS");
   await a.goto(game);
   await until(() => A.frame, "desktop frame");
+  await a.keyboard.down("w");
+  await until(() => A.frame.pedal === 1, "solo throttle");
+  await a.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await until(() => A.frame.pedal === 0, "neutral after blur");
+  await a.keyboard.up("w");
+  assert.equal(A.frame.gates, 0);
+  assert.equal(A.frame.left, 800);
   await b.goto(game);
   await until(
     () => A.frame?.seats.length === 2 && B.frame?.seats.length === 2,
@@ -362,6 +369,75 @@ try {
     : "Both across";
   assert.equal(await a.locator("#title").textContent(), summaryTitle);
   assert.equal(await b.locator("#title").textContent(), summaryTitle);
+  const completed = A.frame.results;
+  await a.locator("#ready").click();
+  await until(
+    () => A.frame.seats.some((s) => s.me && s.ready),
+    "first rematch vote",
+  );
+  assert.equal(B.frame.phase, "results");
+  await b.locator("#ready").tap();
+  await until(() => state(A, "run", 1) && state(B, "run", 1), "rematch");
+  assert(B.frame.driving && !A.frame.driving);
+  assert.equal(B.frame.road, null);
+  assert.deepEqual(A.frame.results, []);
+  assert.deepEqual(B.frame.results, []);
+  await buttons();
+  await touchStart([mobilePoints.straight, mobilePoints.left]);
+  await until(() => B.frame.pedal === 1 && B.frame.wheel < 0, "two fingers");
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchCancel",
+    touchPoints: [],
+  });
+  touching = false;
+  await until(
+    () => B.frame.pedal === 0 && Math.abs(B.frame.wheel) < 0.01,
+    "cancel clears both inputs",
+  );
+  await a.keyboard.press("w");
+  await a.keyboard.press("a");
+  await until(
+    () =>
+      [A, B].every(
+        (x) => x.frame.active === "straight" && x.frame.preview === "left",
+      ),
+    "live and staged calls",
+  );
+  await b.waitForFunction(
+    () =>
+      document.querySelector("#active").textContent.includes("Straight") &&
+      document.querySelector("#preview").textContent.includes("Left"),
+  );
+  const sizes = await b.evaluate(() =>
+    ["#active", "#preview"].map((sel) =>
+      parseFloat(getComputedStyle(document.querySelector(sel)).fontSize),
+    ),
+  );
+  assert(sizes[0] > sizes[1], "NOW more prominent than NEXT in landscape");
+  await a.keyboard.press("Space");
+  await until(
+    () => [A, B].every((x) => x.frame.active === "left" && !x.frame.preview),
+    "NOW consumes preview",
+  );
+  await b.setViewportSize({ width: 390, height: 844 });
+  await b.waitForFunction(
+    () =>
+      innerHeight > innerWidth &&
+      document.querySelector("canvas").clientHeight > 300,
+  );
+  assert(
+    await b.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll("nav button")].every(
+          (el) => el.getBoundingClientRect().bottom <= innerHeight,
+        ),
+    ),
+  );
+  console.log(
+    "PASS rematch, role reversal, cancellation, staged calls, resize",
+    sizes,
+  );
   assert.equal(leaks.length, 0);
   assert(
     B.sent.some((m) => m.type === "drive" && m.pedal === 1 && m.turn !== 0),
@@ -390,7 +466,7 @@ try {
   );
   console.log(
     "PASS RESULTS",
-    JSON.stringify(A.frame.results),
+    JSON.stringify(completed),
     "frames",
     A.frames,
     B.frames,
@@ -408,7 +484,7 @@ try {
       process.env.NO_SEE_EVIDENCE,
       JSON.stringify(
         {
-          results: A.frame.results,
+          results: completed,
           frames: [A.frames, B.frames],
           interactions,
           leaks,
