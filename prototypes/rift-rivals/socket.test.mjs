@@ -16,7 +16,7 @@ async function wait(predicate) {
 }
 test(
   "direct local arena • admission, capacity, stale input, framing, reconnect and cleanup",
-  { timeout: 22000 },
+  { timeout: 40000 },
   async (t) => {
     const listener = createServer().listen(0, "127.0.0.1");
     await once(listener, "listening");
@@ -122,5 +122,59 @@ test(
     await wait(() => flood.code && large.code);
     assert.equal(flood.code, 4008);
     assert.equal(large.code, 1009);
+
+    // Approach using normal input, then close the losing socket during
+    // the last attack cooldown. Exact tick ordering is covered in match.test.
+    const fightEpoch = resumed.frame.epoch;
+    let seq = 0;
+    const stream = setInterval(() => {
+      const actor = resumed.frame.bodies[0];
+      if (resumed.frame.phase !== "fight") return;
+      const close = actor.pos.x >= 6.5;
+      resumed.send({
+        ...empty(),
+        epoch: fightEpoch,
+        seq: ++seq,
+        move: { x: close ? 0 : 1, z: 0 },
+        basic: close,
+      });
+    }, 80);
+    t.after(() => clearInterval(stream));
+    await wait(() => resumed.frame.bodies[1].hp < 12500);
+    const deadline = Date.now() + 11000;
+    while (resumed.frame.bodies[1].hp > 1200 && Date.now() < deadline)
+      await sleep(20);
+    assert.equal(resumed.frame.bodies[1].hp, 500);
+    const lethal = resumed.frame.bodies[0].cd.basic;
+    await wait(() => resumed.frame.t >= lethal - 4);
+    b.ws.close();
+    await wait(() => resumed.frame.seats[1].away > 0);
+    await wait(() => resumed.frame.phase === "draft");
+    clearInterval(stream);
+    assert.equal(resumed.frame.t, lethal);
+    assert.equal(resumed.frame.bodies[1].hp, 0);
+    assert.deepEqual(resumed.frame.wins, [1, 0]);
+    const returned = open("b");
+    await wait(() => returned.frame);
+    assert.equal(returned.frame.me, b.frame.me);
+    assert.equal(returned.frame.epoch, resumed.frame.epoch);
+    assert.equal(returned.frame.offer.length, 3);
+    returned.send({ ...empty(), epoch: fightEpoch, seq: 1, basic: true });
+    for (const client of [returned, resumed])
+      client.send({
+        type: "pick",
+        epoch: client.frame.epoch,
+        seq: ++seq,
+        card: client.frame.offer[0],
+      });
+    await wait(() => returned.frame.phase === "countdown");
+    assert.equal(returned.frame.round, 2);
+    assert.deepEqual(returned.frame.wins, [1, 0]);
+    assert.equal(returned.frame.bodies[1].cd.basic, 0);
+    console.log(
+      "disconnect across KO at tick",
+      lethal,
+      "rejoined draft and carried one score",
+    );
   },
 );

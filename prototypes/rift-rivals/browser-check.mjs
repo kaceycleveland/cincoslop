@@ -143,11 +143,7 @@ async function checkPhone(p) {
   console.log("phone board", map.width, map.height);
   return controls;
 }
-try {
-  const a = await start(true),
-    b = await start(false, true);
-  await choose(a, "Glint");
-  await choose(b, "Slip");
+async function duel(a, b) {
   await shot(a.p, "lobby");
   await ready();
   const [move, aim] = await checkPhone(b.p);
@@ -214,6 +210,40 @@ try {
   await shot(a.p, "result");
   await a.p.getByText("Rematch").click();
   await until(() => a.f.phase === "lobby" && !a.f.wins[0], "fresh lobby");
+}
+// Use the clear central lane, then aim at the original spawn in this row.
+// Drive the game exclusively through browser input. Snapshots are observations.
+async function advanceAndFire({ p }, index, round) {
+  const sign = round % 2 ? 1 : -1;
+  const row = index === 0 ? -1 : 1;
+  const actor = players[index];
+  const vertical = row < 0 ? "s" : "w";
+  const horizontal = sign > 0 ? "d" : "a";
+  await p.keyboard.down(vertical);
+  await until(
+    () => actor.f.bodies[index].pos.z * row < 0.24,
+    "reach central lane",
+    4000,
+  );
+  await p.keyboard.up(vertical);
+  await p.keyboard.down(horizontal);
+  await until(
+    () => actor.f.bodies[index].pos.x * sign >= 5.35,
+    "cross pillars",
+    6000,
+  );
+  await p.keyboard.up(horizontal);
+  const box = await p.locator("#board").boundingBox();
+  await p.mouse.move(
+    box.x + box.width * (0.5 + (sign * 8) / 26),
+    box.y + box.height * (0.5 + (row * 2) / 19.5),
+  );
+  await p.mouse.down();
+  await until(() => actor.f.bodies[index].cd.basic > 0, "basic attack");
+  await p.keyboard.press("e");
+  await until(() => actor.f.bodies[index].cd.e > 0, "team ability");
+}
+async function teamMatch(a, b) {
   const c = await start(false),
     d = await start(false);
   await choose(c, "Lumen");
@@ -224,10 +254,97 @@ try {
     [0, 1, 0, 1],
   );
   await shot(a.p, "teams");
-  await until(() => a.f.t >= 520, "zone", 40000);
-  await shot(a.p, "zone");
-  await until(() => a.f.phase === "draft", "2v2 result", 55000);
-  console.log("teams", a.f.t, a.f.message, a.f.wins);
+  for (let round = 1; round <= 3; round++) {
+    await until(
+      () => players.every((x) => x.f.phase === "fight" && x.f.round === round),
+      "team round",
+    );
+    await Promise.all([
+      advanceAndFire(a, 0, round),
+      advanceAndFire(c, 2, round),
+    ]);
+    if (round === 1) await shot(a.p, "team-combat");
+    const phase = round === 3 ? "end" : "draft";
+    await until(
+      () => players.every((x) => x.f.phase === phase),
+      "team result",
+      52000,
+    );
+    await Promise.all([a.p.mouse.up(), c.p.mouse.up()]);
+    for (const player of players) assert.deepEqual(player.f.wins, [round, 0]);
+    console.log("teams", round, a.f.t, a.f.message, a.f.wins);
+    if (phase === "end") break;
+    if (round === 1) await shot(a.p, "team-draft");
+    const picks = players.map(({ f }, i) => f.offer[(i + round) % 3]);
+    await Promise.all(
+      players.map(({ p }, i) =>
+        p
+          .locator("#panel button")
+          .nth((i + round) % 3)
+          .click(),
+      ),
+    );
+    await until(
+      () => players.every((x) => x.f.round === round + 1),
+      "apply cards",
+    );
+    players.forEach(({ f }, i) => {
+      const seat = f.seats.find((s) => s.seat === f.me);
+      assert(seat.build[picks[i]] > 0);
+      assert.equal(
+        Object.values(seat.build).reduce((n, x) => n + x, 0),
+        round,
+      );
+    });
+    console.log("picks", picks);
+  }
+  await shot(a.p, "team-result");
+  await a.p.getByText("Rematch").click();
+  const fresh = () =>
+    players.every(
+      ({ f }) =>
+        f.phase === "lobby" &&
+        f.round === 0 &&
+        f.seats.length === 4 &&
+        f.wins.every((x) => x === 0) &&
+        f.seats.every(
+          (s) => !s.ready && !s.active && !Object.keys(s.build).length,
+        ),
+    );
+  await until(fresh, "four-player reset");
+  console.log("all four reset");
+  const admin = await a.p.context().newPage();
+  await admin.goto(dash);
+  await ready();
+  const sockets = players.map(({ p }) =>
+    p.waitForEvent("websocket", { timeout: 15000 }),
+  );
+  const status = await admin.evaluate(
+    async (url) =>
+      (
+        await fetch(url, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        })
+      ).status,
+    api + "/api/servers/rift-rivals/restart",
+  );
+  assert.equal(status, 200);
+  await Promise.all(sockets);
+  await until(fresh, "restart and reconnect");
+  assert(players.every(({ f }) => f.seats.every((s) => s.hero === "Cairn")));
+  console.log("restart", status, "four clients reconnected in a fresh lobby");
+  await admin.close();
+}
+try {
+  const a = await start(true),
+    b = await start(false, true);
+  await choose(a, "Glint");
+  await choose(b, "Slip");
+  if (!process.argv.includes("--teams")) await duel(a, b);
+  await teamMatch(a, b);
   assert.deepEqual(errors, []);
 } finally {
   for (const player of players)

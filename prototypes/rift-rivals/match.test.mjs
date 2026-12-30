@@ -88,6 +88,64 @@ test("forfeit only to connected opposition, simultaneous expiry draws, all gone 
   assert.equal(gone.seats.length, 0);
   assert.equal(gone.battle.bodies.length, 0);
 });
+test("disconnect immediately before or after the scoring tick preserves one award, one offer and the same seat", () => {
+  for (const before of [true, false]) {
+    const m = roster();
+    advance(m, 60);
+    const [a, b] = m.seats;
+    const fight = m.epoch;
+    const [attacker, target] = m.battle.bodies;
+    attacker.pos = { x: 0, z: 0 };
+    target.pos = { x: 1, z: 0 };
+    target.hp = 1200;
+    assert(m.act(a, { ...empty(), epoch: fight, basic: true }));
+    if (before) m.disconnect(b);
+    m.step();
+    if (!before) m.disconnect(b);
+    assert.equal(m.phase, "draft");
+    assert.equal(target.hp, 0);
+    assert.deepEqual(m.wins, [1, 0]);
+    const offer = [...b.offer],
+      draft = m.epoch;
+    advance(m, 4);
+    assert.equal(m.join(b.id, b.name), b);
+    assert.deepEqual(b.offer, offer);
+    assert.equal(m.epoch, draft);
+    assert(!m.act(b, { ...empty(), epoch: fight, basic: true }));
+    for (const p of [a, b])
+      assert(m.act(p, { type: "pick", epoch: draft, card: p.offer[0] }));
+    m.step();
+    assert.equal(m.round, 2);
+    assert.deepEqual(m.wins, [1, 0]);
+    assert.deepEqual(b.build, { [offer[0]]: 1 });
+  }
+});
+test("reservation expiry on a lethal tick settles the forfeit before combat", () => {
+  const m = roster();
+  advance(m, 60);
+  const [a, b] = m.seats;
+  m.disconnect(a);
+  advance(m, 199);
+  const [attacker, target] = m.battle.bodies;
+  attacker.pos = { x: 0, z: 0 };
+  target.pos = { x: 1, z: 0 };
+  target.hp = 900;
+  m.battle.bolts.push({
+    owner: a.seat,
+    pos: attacker.pos,
+    aim: attacker.aim,
+    damage: 900,
+    range: 3,
+    r: 0.3,
+    until: 220,
+  });
+  m.step();
+  assert.equal(m.phase, "end");
+  assert.match(m.message, /Rose wins.*forfeit/);
+  assert.deepEqual(m.wins, [0, 0]);
+  assert.equal(target.hp, 900);
+  assert.equal(m.seats[0], b);
+});
 test("draws count toward seven. Draft locks one eligible card per seat, stable reconnect, defaults and fresh reset", () => {
   const m = roster();
   for (let n = 1; n <= 7; n++) {
