@@ -331,6 +331,12 @@ button:active {
     display: inline !important;
     margin: 0 4px;
   }
+  #strip #active {
+    font-size: clamp(16px, 3vw, 21px);
+  }
+  #strip #preview {
+    font-weight: 600;
+  }
   #gates {
     display: none;
   }
