@@ -27,6 +27,7 @@ const browser = await pw.launch({
 console.log("Chrome", browser.version());
 const errors = [],
   players = [];
+const motionCheck = process.argv.includes("--motion");
 await mkdir("test-results", { recursive: true });
 async function until(fn, label, ms = 15000) {
   const end = Date.now() + ms;
@@ -57,7 +58,73 @@ async function start(admin, mobile = false) {
       : { width: 920, height: 640 },
     hasTouch: mobile,
     isMobile: mobile,
+    ...(motionCheck
+      ? { reducedMotion: mobile ? "reduce" : "no-preference" }
+      : {}),
   });
+  if (motionCheck)
+    await ctx.addInitScript((observe) => {
+      if (location.hostname !== "rift-rivals.cinco.localhost") return;
+      // Software-rendered Chromium on shared test hosts can starve the
+      // real socket/input timers with four 60fps WebGL render loops. Only
+      // the opt-in harness limits render callbacks; actual game code and
+      // authoritative clock/input intervals are unchanged.
+      const nativeRAF = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => {
+        const target = performance.now() + 80;
+        const gated = (now) => {
+          if (now < target) nativeRAF(gated);
+          else callback(now);
+        };
+        return nativeRAF(gated);
+      };
+      if (!observe) return;
+      // Record actual overlay fills and strokes without modifying them.
+      // Keep a bounded set of observed colors/styles, not a frame history.
+      const seen = new Set();
+      window.motionWitness = () => [...seen];
+      const scratch = document.createElement("canvas").getContext("2d");
+      const relevant = new Set(
+        [
+          "#ac21465c",
+          "#ac21461c",
+          "#99254288",
+          "#99254299",
+          "#b51c43",
+          "#ff882245",
+          "#ff882218",
+          "#be344c60",
+          "#be344c22",
+          "#ae2547",
+          "#b53526",
+          "#3d69cf",
+          "#ffffff44",
+          "#b72953",
+          "#102239",
+        ].map((color) => {
+          scratch.fillStyle = color;
+          return scratch.fillStyle;
+        }),
+      );
+      const prototype = CanvasRenderingContext2D.prototype;
+      for (const method of ["fill", "fillRect", "stroke", "strokeRect"]) {
+        const original = prototype[method];
+        prototype[method] = function (...args) {
+          if (this.canvas.parentElement?.id === "board" && seen.size < 256) {
+            const style = method.startsWith("fill")
+              ? this.fillStyle
+              : this.strokeStyle;
+            if (relevant.has(style)) {
+              const dash = method.startsWith("stroke")
+                ? this.getLineDash().join(",")
+                : "";
+              seen.add([method, style, dash].join("|"));
+            }
+          }
+          return original.apply(this, args);
+        };
+      }
+    }, admin || mobile);
   const p = await ctx.newPage(),
     player = { p };
   players.push(player);
@@ -184,9 +251,45 @@ async function checkPhone(p) {
   console.log("phone board", map.width, map.height);
   return controls;
 }
+async function expectMotion(p, mode) {
+  await p.waitForFunction(
+    (mode) => document.querySelector("#board").dataset.motion === mode,
+    mode,
+  );
+}
+async function expectPaint(p, method, color, pattern = undefined) {
+  await p.waitForFunction(
+    ({ method, color, pattern }) => {
+      const c = document.createElement("canvas").getContext("2d");
+      c.fillStyle = color;
+      const normalized = c.fillStyle;
+      return window.motionWitness().some((entry) => {
+        const [m, style, dash] = entry.split("|");
+        const actual = dash ? dash.split(",").map(Number) : [];
+        return (
+          m === method &&
+          style === normalized &&
+          (!pattern ||
+            (actual.length === pattern.length &&
+              actual.every((n, i) => Math.abs(n - pattern[i]) < 0.001)))
+        );
+      });
+    },
+    { method, color, pattern },
+  );
+}
 async function duel(a, b) {
   await shot(a.p, "lobby");
   await ready();
+  if (motionCheck) {
+    await expectMotion(a.p, "standard");
+    await expectMotion(b.p, "reduced");
+    await b.p.emulateMedia({ reducedMotion: "no-preference" });
+    await expectMotion(b.p, "standard");
+    await b.p.emulateMedia({ reducedMotion: "reduce" });
+    await expectMotion(b.p, "reduced");
+    console.log("live media preference toggled without reload");
+  }
   const [move, aim] = await checkPhone(b.p);
   const cdp = await b.p.context().newCDPSession(b.p);
   await cdp.send("Input.dispatchTouchEvent", {
@@ -207,6 +310,13 @@ async function duel(a, b) {
   });
   await b.p.locator("#e").tap();
   await until(() => b.f.bodies[1].mark > 0, "touch mark");
+  if (motionCheck) {
+    await expectPaint(b.p, "stroke", "#b72953");
+    await b.p.locator("#dodge").tap();
+    await until(() => b.f.bodies[1].cd.dodge > 0, "touch dodge");
+    await expectPaint(b.p, "stroke", "#102239", [0.12, 0.09]);
+    console.log("static Mark and dashed dodge drawn in reduced mode");
+  }
   await shot(b.p, "phone");
   await b.p.setViewportSize({ width: 640, height: 360 });
   await checkPhone(b.p);
@@ -220,6 +330,22 @@ async function duel(a, b) {
   for (let round = 1; round <= 3; round++) {
     previousLayout = await inspectLayout([a, b], "duel", round, previousLayout);
     await until(() => a.f.phase === "fight" && a.f.round === round, "round");
+    if (motionCheck && round === 1) {
+      // Let the authoritative zone enter the narrowing phase; verify both
+      // paint palettes and hatching while clients see the same server tick/zone.
+      await until(() => a.f.t >= 410 && b.f.t >= 410, "zone narrowing", 25000);
+      await expectPaint(a.p, "fillRect", "#ac21465c");
+      await expectPaint(b.p, "fillRect", "#ac21461c");
+      await expectPaint(a.p, "stroke", "#99254288");
+      await expectPaint(b.p, "stroke", "#99254299");
+      await expectPaint(a.p, "strokeRect", "#b51c43", [0.36, 0.14]);
+      await expectPaint(b.p, "strokeRect", "#b51c43", [0.36, 0.14]);
+      await shot(a.p, "motion-standard-zone");
+      await shot(b.p, "motion-reduced-zone");
+      console.log(
+        "standard/reduced zone fill, hatching and dashed boundary drawn",
+      );
+    }
     const sign = round % 2 ? 1 : -1,
       key = sign > 0 ? "d" : "a";
     const box = await a.p.locator("#board").boundingBox();
@@ -233,6 +359,19 @@ async function duel(a, b) {
     await a.p.keyboard.up(key);
     await a.p.keyboard.press("q");
     await until(() => a.f.bodies[0].cd.q > 0, "cast");
+    if (motionCheck && round === 1) {
+      await expectPaint(a.p, "fill", "#ff882245");
+      await expectPaint(b.p, "fill", "#ff882218");
+      await expectPaint(a.p, "fill", "#be344c60");
+      await expectPaint(b.p, "fill", "#be344c22");
+      await expectPaint(a.p, "stroke", "#b53526", [0.23, 0.14]);
+      await expectPaint(b.p, "stroke", "#b53526", [0.23, 0.14]);
+      await expectPaint(a.p, "stroke", "#ae2547", []);
+      await expectPaint(b.p, "stroke", "#ae2547", []);
+      console.log(
+        "standard/reduced cast and active pool actual paint, dashed cast",
+      );
+    }
     if (round === 1) await shot(a.p, "duel");
     await sleep(700);
     await a.p.keyboard.press("e");
@@ -282,7 +421,7 @@ async function advanceAndFire({ p }, index, round) {
     await until(
       () => actor.f.bodies[index].pos.x * sign >= 5.35,
       "cross pillars",
-      6000,
+      motionCheck ? 10000 : 6000,
     );
   } catch (e) {
     console.error("cross position", actor.f.bodies[index].pos, actor.f.walls);
@@ -327,6 +466,21 @@ async function teamMatch(a, b) {
       advanceAndFire(a, 0, round),
       advanceAndFire(c, 2, round),
     ]);
+    if (motionCheck && round === 1) {
+      await expectPaint(a.p, "stroke", "#3d69cf", []);
+      await expectPaint(b.p, "stroke", "#3d69cf", []);
+      await expectPaint(a.p, "fill", "#ffffff44");
+      // Reduced mode keeps the shield stroke but not the tinted fill.
+      const reducedFill = await b.p.evaluate(() => {
+        const c = document.createElement("canvas").getContext("2d");
+        c.fillStyle = "#ffffff44";
+        return window.motionWitness().includes("fill|" + c.fillStyle + "|");
+      });
+      assert.equal(reducedFill, false);
+      console.log(
+        "standard shield fill and both static shield outlines; reduced has no tint",
+      );
+    }
     if (round === 1) await shot(a.p, "team-combat");
     const phase = round === 3 ? "end" : "draft";
     await until(

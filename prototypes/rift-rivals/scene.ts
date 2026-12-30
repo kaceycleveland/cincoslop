@@ -1,6 +1,7 @@
 import * as T from "three";
 import { colors, distance, offset, zone, type Point } from "./rules.ts";
 import type { Frame } from "./match.ts";
+import { effectDash, effectStyle } from "./effects.ts";
 
 const ink = "#102239",
   ivory = "#fff9dd",
@@ -89,6 +90,7 @@ function garden(walls: Point[]) {
   return tex;
 }
 export function arena(host: HTMLElement) {
+  const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-13, 13, 9.75, -9.75, 0.1, 60);
@@ -145,6 +147,11 @@ export function arena(host: HTMLElement) {
     requestAnimationFrame(render);
     const f = latest;
     if (!f || document.hidden || !overlay.width) return;
+    // Read the media query live, including changes while a match is open.
+    const reduced = preference.matches;
+    const effects = effectStyle(reduced);
+    const mode = reduced ? "reduced" : "standard";
+    if (host.dataset.motion !== mode) host.dataset.motion = mode;
     const s = overlay.width / 26;
     c.setTransform(s, 0, 0, s, overlay.width / 2, overlay.height / 2);
     c.clearRect(-13, -10, 26, 20);
@@ -174,14 +181,14 @@ export function arena(host: HTMLElement) {
       c.rect(-12, -9, 24, 18);
       c.rect(-a.x, -a.z, 2 * a.x, 2 * a.z);
       c.clip("evenodd");
-      bar(-12, -9, 24, 18, "#ac21465c");
+      bar(-12, -9, 24, 18, effects.zoneFill);
       c.beginPath();
-      for (let x = -32; x <= 12; x += 0.55) {
+      for (let x = -32; x <= 12; x += effects.hatchSpacing) {
         c.moveTo(x, -9);
         c.lineTo(x + 18, 9);
       }
       c.lineWidth = 0.06;
-      c.strokeStyle = "#99254288";
+      c.strokeStyle = effects.hatchStroke;
       c.stroke();
       c.restore();
       c.strokeStyle = "#b51c43";
@@ -196,28 +203,31 @@ export function arena(host: HTMLElement) {
         bar(m.pos.x - 0.28, m.pos.z - 0.08, 0.56, 0.16, ivory);
         bar(m.pos.x - 0.08, m.pos.z - 0.28, 0.16, 0.56, ivory);
       }
-    for (const pool of f.pools)
-      circle(pool.pos, 1.7, "#be344c60", "#ae2547", 0.12);
-    for (const b of f.bolts)
-      circle(
-        b.pos,
-        b.r + 0.06,
-        colors[f.bodies.find((p) => p.seat === b.owner)!.team],
-        ink,
-      );
+    for (const pool of f.pools) {
+      c.setLineDash(effectDash("active"));
+      // Solid double boundary marks an active hazard, unlike the dashed cast.
+      circle(pool.pos, 1.7, effects.poolFill, ink, 0.12);
+      circle(pool.pos, 1.52, "transparent", "#ae2547", 0.07);
+    }
+    for (const b of f.bolts) {
+      const team = f.bodies.find((p) => p.seat === b.owner)!.team;
+      if (team) c.setLineDash(effectDash("team"));
+      circle(b.pos, b.r + 0.06, colors[team], ink, 0.1);
+      c.setLineDash([]);
+    }
     for (const b of f.bodies)
       if (b.cast) {
         const { aim, pos, kind } = b.cast;
         c.save();
-        c.setLineDash([0.23, 0.14]);
+        c.setLineDash(effectDash("cast"));
         if (kind === "Prism Pool")
-          circle(pos, 1.7, "#ff882245", "#b53526", 0.1);
+          circle(pos, 1.7, effects.castFill, "#b53526", 0.1);
         else {
           c.translate(pos.x, pos.z);
           c.rotate(Math.atan2(aim.z, aim.x));
           const range = kind === "Flareburst" ? 6 : 3,
             width = kind === "Faultline" ? 1.5 : 0.8;
-          bar(0, -width / 2, range, width, "#ff882245");
+          bar(0, -width / 2, range, width, effects.castFill);
           c.lineWidth = 0.09;
           c.strokeStyle = "#b53526";
           c.strokeRect(0, -width / 2, range, width);
@@ -243,14 +253,47 @@ export function arena(host: HTMLElement) {
       const color = colors[b.team],
         mine = b.seat === f.me;
       center.material.color.set(color);
-      if (b.team) c.setLineDash([0.18, 0.11]);
+      if (b.team) c.setLineDash(effectDash("team"));
       circle(p, 0.67, "transparent", ink, 0.065);
       c.setLineDash([]);
-      if (b.shield || b.invulnerable > f.t)
-        circle(p, 0.78, "#ffffff44", b.shield ? "#3d69cf" : "#fff", 0.12);
-      if (b.mark > f.t) circle(p, 0.86, "transparent", "#b72953", 0.09);
+      if (b.shield) {
+        // A double solid outline means shield, not the dashed dodge ring.
+        circle(p, 0.76, effects.protectionFill, "#3d69cf", 0.1);
+        circle(p, 0.85, "transparent", "#3d69cf", 0.06);
+      }
+      if (b.invulnerable > f.t) {
+        c.setLineDash(effectDash("dodge"));
+        circle(p, 0.91, "transparent", ink, 0.09);
+        c.setLineDash([]);
+      }
+      if (b.mark > f.t) {
+        // Four fixed chevrons identify Mark without a colored ring or pulse.
+        c.strokeStyle = "#b72953";
+        c.lineWidth = 0.09;
+        c.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const angle = (i * Math.PI) / 2;
+          const tip = {
+            x: p.x + Math.cos(angle) * 1.02,
+            z: p.z + Math.sin(angle) * 1.02,
+          };
+          const left = {
+            x: p.x + Math.cos(angle - 0.24) * 0.87,
+            z: p.z + Math.sin(angle - 0.24) * 0.87,
+          };
+          const right = {
+            x: p.x + Math.cos(angle + 0.24) * 0.87,
+            z: p.z + Math.sin(angle + 0.24) * 0.87,
+          };
+          c.moveTo(left.x, left.z);
+          c.lineTo(tip.x, tip.z);
+          c.lineTo(right.x, right.z);
+        }
+        c.stroke();
+      }
       if (mine) {
-        circle(p, 0.89, "transparent", "#086272", 0.06);
+        if (!b.shield && b.invulnerable <= f.t && b.mark <= f.t)
+          circle(p, 0.89, "transparent", "#086272", 0.06);
         const a = offset(p, b.aim, 1.12);
         c.save();
         c.translate(a.x, a.z);
