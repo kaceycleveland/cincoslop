@@ -2,6 +2,7 @@
 // Run against a fresh local npm run dev with PORT set in both processes.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
+import { deck } from "./rules.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdir } from "node:fs/promises";
 const require = createRequire(import.meta.url);
@@ -439,11 +440,133 @@ async function advanceAndFire({ p }, index, round) {
   await p.keyboard.press("e");
   await until(() => actor.f.bodies[index].cd.e > 0, "team ability");
 }
+// Lock one teammate at a time so the same server decision can be checked
+// from both teams before the final choice advances the round.
+async function teamDraft(round, picks) {
+  const [a, b, c, d] = players;
+  const card = (i) =>
+    players[i].p.locator("#panel button").nth((i + round) % 3);
+  const offers = players.map(({ f }) => f.offer);
+  const builds = a.f.seats.map((s) => s.build);
+  const orientation = round === 1 ? "portrait" : "landscape";
+  await card(0).focus();
+  const focused = await card(0).elementHandle();
+  await card(2).click();
+  await until(() => players.every(({ f }) => f.seats[2].locked), "first lock");
+  players.forEach(({ f }, i) => {
+    assert.deepEqual(f.offer, offers[i]);
+    assert.equal(f.pick, i === 2 ? picks[2] : undefined);
+    assert.equal(f.allyPick, i === 0 ? picks[2] : undefined);
+    assert(f.seats.every((s) => !("offer" in s) && !("pick" in s)));
+    assert.deepEqual(
+      f.seats.map((s) => s.build),
+      builds,
+    );
+  });
+  await card(3).click();
+  await until(() => players.every(({ f }) => f.seats[3].locked), "second lock");
+  await Promise.all(
+    players.map(async ({ p, f }, i) => {
+      const ally = i < 2 ? picks[i + 2] : undefined;
+      assert.equal(f.allyPick, ally);
+      const status = p.locator("#draft-ally");
+      await status
+        .filter({ hasText: ally ? ally + " locked" : "Choosing" })
+        .waitFor();
+      assert(await p.locator("#team-builds").isHidden());
+    }),
+  );
+  assert(
+    await focused.evaluate(
+      (el) => el.isConnected && document.activeElement === el,
+    ),
+  );
+  await focused.dispose();
+  const panel = await b.p.locator("#panel").evaluate((el) => {
+    const info = el.querySelector("#draft-ally").getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return {
+      height: el.clientHeight,
+      content: el.scrollHeight,
+      allyVisible: info.bottom <= box.bottom && info.top >= box.top,
+      buttons: [...el.querySelectorAll("button")].map(
+        (x) => x.getBoundingClientRect().height,
+      ),
+    };
+  });
+  assert.equal(panel.buttons.length, 3);
+  assert(panel.buttons.every((h) => h >= 44));
+  console.log("private picks, stable focus", orientation, panel);
+  await Promise.all([
+    shot(a.p, "team-focus-" + round),
+    shot(b.p, "team-draft-" + orientation),
+  ]);
+  await a.p.keyboard.press("Enter");
+  await until(
+    () => a.f.pick === picks[0] && c.f.allyPick === picks[0],
+    "keyboard lock",
+  );
+  assert.equal(d.f.allyPick, undefined);
+  await card(1).tap();
+}
+
+async function committedBuilds(round) {
+  const [a, b] = players;
+  const orientation = round === 1 ? "portrait" : "landscape";
+  await Promise.all(
+    players.map(async ({ p, f }) => {
+      assert.equal(f.phase, "countdown");
+      assert.equal(f.allyPick, undefined);
+      assert.equal(f.pick, undefined);
+      assert.deepEqual(f.offer, []);
+      const strip = p.locator("#team-builds");
+      await strip.waitFor();
+      const rows = await strip
+        .locator("p")
+        .evaluateAll((nodes) =>
+          nodes.map((el) => [
+            el.firstChild.textContent,
+            el.lastChild.textContent,
+          ]),
+        );
+      const expected = [0, 2, 1, 3].map((i) => {
+        const s = f.seats[i];
+        return [
+          (f.me === s.seat ? "You" : s.name) + " · " + s.hero,
+          deck
+            .filter((card) => s.build[card])
+            .map((card) => card + " ×" + s.build[card])
+            .join(" · "),
+        ];
+      });
+      assert.deepEqual(rows, expected);
+      const size = await strip.evaluate((el) => ({
+        width: el.clientWidth,
+        height: el.clientHeight,
+        content: el.scrollHeight,
+        overflow: el.scrollWidth - el.clientWidth,
+        clear:
+          el.getBoundingClientRect().bottom <=
+          document.querySelector("#board").getBoundingClientRect().top,
+      }));
+      assert.equal(size.overflow, 0);
+      assert(size.clear);
+      if (p === b.p) console.log("committed builds", orientation, size);
+    }),
+  );
+  await Promise.all([
+    a.p.screenshot({ path: "test-results/team-builds-" + round + ".png" }),
+    b.p.screenshot({
+      path: "test-results/team-builds-" + orientation + ".png",
+    }),
+  ]);
+}
 async function teamMatch(a, b) {
   const c = await start(false),
     d = await start(false);
   await choose(c, "Lumen");
   await choose(d, "Cairn");
+  await b.p.setViewportSize({ width: 360, height: 640 });
   await ready();
   assert.deepEqual(
     a.f.seats.map((p) => p.team),
@@ -462,6 +585,9 @@ async function teamMatch(a, b) {
       () => players.every((x) => x.f.phase === "fight" && x.f.round === round),
       "team round",
     );
+    if (round === 2) await b.p.setViewportSize({ width: 640, height: 360 });
+    await b.p.locator("#team-builds").waitFor({ state: "hidden" });
+    await checkPhone(b.p);
     await Promise.all([
       advanceAndFire(a, 0, round),
       advanceAndFire(c, 2, round),
@@ -494,14 +620,7 @@ async function teamMatch(a, b) {
     if (phase === "end") break;
     if (round === 1) await shot(a.p, "team-draft");
     const picks = players.map(({ f }, i) => f.offer[(i + round) % 3]);
-    await Promise.all(
-      players.map(({ p }, i) =>
-        p
-          .locator("#panel button")
-          .nth((i + round) % 3)
-          .click(),
-      ),
-    );
+    await teamDraft(round, picks);
     await until(
       () => players.every((x) => x.f.round === round + 1),
       "apply cards",
@@ -515,6 +634,7 @@ async function teamMatch(a, b) {
       );
     });
     console.log("picks", picks);
+    await committedBuilds(round);
   }
   await shot(a.p, "team-result");
   await a.p.getByText("Rematch").click();
