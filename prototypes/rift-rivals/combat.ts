@@ -82,8 +82,11 @@ export class Battle {
     );
     const enemies = (p: Body) => live.filter((b) => p.team !== b.team);
     const shield = (b: Body, n: number, duration = 40) => {
+      // A smaller/shorter refresh must not make a live shield worse.
+      // A depleted shield, however, cannot lend its old expiry to Aegis.
+      const previousExpiry = b.shield > 0 ? b.expires : t;
       b.shield = Math.max(b.shield, n * 100);
-      b.expires = t + duration;
+      b.expires = Math.max(previousExpiry, t + duration);
     };
     const hurt = (b: Body, n: number) => {
       if (b.invulnerable > t) return false;
