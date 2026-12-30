@@ -46,7 +46,7 @@ Request WebGL antialiasing and verify the actual context. If native multisamplin
 
 ## Seats, isolation and recovery
 
-Keep the prototype, manifest, cover, client, server and adjacent tests under `prototypes/no-see/`. Reuse the authenticated gateway contract. Set `maxPlayers` to 2. Reject duplicate live tabs and all other arrivals while both seats are occupied or reserved. No spectators.
+Keep the released game, manifest, cover, client, server and adjacent tests under `games/no-see/`. Reuse the authenticated gateway contract. Set `maxPlayers` to 2. Reject duplicate live tabs and all other arrivals while both seats are occupied or reserved. No spectators.
 
 - Use gateway identities only. Server-owned roles determine input permissions and outgoing fields. Build each view from an allowlist. Never send the driver the route, seed, world position, offsets, gate targets or passenger camera, even during countdown, recovery or reconnect. Clear the previous view on swap before revealing the next route.
 - Accept only bounded control states, fixed call codes and ready/rematch actions in the appropriate phase. Reject invalid roles, stale leg numbers, malformed commands, binary frames received directly by the arena, payloads over 512 bytes and more than 60 messages/s per connection. Limit calls to six per second. Keep only one active call and one preview. Render names as text.
@@ -63,4 +63,4 @@ Keep the prototype, manifest, cover, client, server and adjacent tests under `pr
 
 [Kacey accepted the current behavior](https://github.com/kaceycleveland/cincoslop/issues/38#issuecomment-8211121870) on December 30, 2026. The shared gateway converts browser WebSocket messages to text with `data.toString()`. A browser may send bounded, valid JSON as text or binary. Both follow the same identity, role, epoch, schema, size and rate checks. The arena receives text and cannot tell which frame type the browser used.
 
-The arena still rejects binary frames sent directly to it with close code 4004. The socket regression sends identical bytes as text and binary, verifies only the text call reaches the driver and checks that the disconnect clears controls and reserves the seat. The separate [gateway check](../prototypes/no-see/DEVELOPMENT.md) confirmed that the gateway forwarded the passenger’s valid binary JSON as a text call. No gateway change is required for this game.
+The arena still rejects binary frames sent directly to it with close code 4004. The socket regression sends identical bytes as text and binary, verifies only the text call reaches the driver and checks that the disconnect clears controls and reserves the seat. The separate [gateway check](../games/no-see/DEVELOPMENT.md) confirmed that the gateway forwarded the passenger’s valid binary JSON as a text call. No gateway change is required for this game.

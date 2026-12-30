@@ -20,7 +20,7 @@ Optional Linux headless automation: install Playwright Core 1.66.1 and `@spartic
 
 ```sh
 NO_SEE_BROWSER_DEPS=/absolute/path/to/disposable-browser-tools \
-  timeout 170 node prototypes/no-see/browser-check.mjs
+  timeout 170 node games/no-see/browser-check.mjs
 ```
 
 The directory should contain the two browser packages under `node_modules`. `NO_SEE_TEST_PORT` defaults to 18437; if changed, also change the preview port. Optional `NO_SEE_EVIDENCE` writes a JSON summary to an explicitly chosen local file. This helper starts/stops the local test game and uses synthetic local admin/player identities. It does not connect to production. Its driver controller consumes only its own frame and accepted calls; passenger controller reads only its own road frame and uses ordinary UI calls. It applies actual keyboard events and CDP touch events, not direct vehicle commands. Layouts, software-rendering load, and input timing vary, so a failed automated drive is reported rather than silently retried or claimed as a clean run. The helper requests real no-MSAA context creation on the emulated touch client to exercise the actual FXAA fallback. Use the outer timeout or stop the disposable preview if a browser shuts down slowly.
