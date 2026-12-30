@@ -449,3 +449,59 @@ footer {
     font-size: 11px;
   }
 }
+
+/* The draft feedback changes in place; the committed stacks are shown
+   outside the field only during inter-round countdown. */
+#draft-ally {
+  border-top: 1px solid #476078;
+  padding-top: 6px;
+  color: #fff7df;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#team-builds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  flex: none;
+  padding: 4px 4vw;
+  background: #172b3a;
+  border-bottom: 1px solid #395163;
+  font-size: 12px;
+  line-height: 1.3;
+  max-height: 38dvh;
+  overflow: auto;
+}
+.build-team {
+  min-width: 0;
+}
+.build-team small {
+  color: #fff7df;
+  letter-spacing: 0.04em;
+}
+.build-team p {
+  margin: 3px 0;
+  font-size: inherit;
+  color: #d0dbe6;
+}
+.build-team b,
+.build-team span {
+  display: block;
+}
+.build-team b {
+  color: #fff7df;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.build-team span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) and (orientation: portrait),
+  (max-height: 490px) and (orientation: landscape) {
+  #team-builds {
+    padding: 3px 8px;
+    font-size: 11px;
+    gap: 4px 8px;
+  }
+}

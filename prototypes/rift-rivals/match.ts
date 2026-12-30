@@ -255,6 +255,12 @@ export class Match {
   }
   frame(me: Seat) {
     const b = this.battle;
+    // Draft offers remain private to their owner. Reveal only a locked
+    // teammate choice in an active 2v2; opponents see only the lock flag.
+    const allyPick =
+      this.phase === "draft" && me.active && this.active.length === 4
+        ? this.active.find((p) => p !== me && p.team === me.team)?.pick
+        : undefined;
     return {
       phase: this.phase,
       epoch: this.epoch,
@@ -265,6 +271,7 @@ export class Match {
       me: me.seat,
       offer: me.offer,
       pick: me.pick,
+      allyPick,
       seats: this.seats.map(
         ({ seat, name, team, hero, ready, active, until, build, pick }) => ({
           seat,

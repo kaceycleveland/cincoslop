@@ -4,6 +4,7 @@ import type { Frame } from "./match.ts";
 import { controls } from "./input.ts";
 import { arena } from "./scene.ts";
 import { teammateHud } from "./ally-hud.ts";
+import { draftAlly, teamBuilds } from "./team-build.ts";
 import "./style.css";
 const root = document.getElementById("root")!;
 document.title = "Rift Rivals • Cinco";
@@ -11,6 +12,7 @@ root.innerHTML = `<header><strong>RIFT <i>RIVALS</i></strong><span id="score"></
 <section id="ally-hud" aria-label="Teammate status" hidden>
 <div class="ally-identity"><span id="ally-name"></span><span id="ally-hp"></span><span id="ally-status"></span></div>
 <div class="ally-abilities"><span class="ally-ability" id="ally-q"><span class="ally-ability-name"></span><span class="ally-ability-state"></span></span><span class="ally-ability" id="ally-e"><span class="ally-ability-name"></span><span class="ally-ability-state"></span></span><span class="ally-ability" id="ally-dodge"><span class="ally-ability-name"></span><span class="ally-ability-state"></span></span></div></section>
+<section id="team-builds" aria-label="Committed team builds" hidden></section>
 <main><section id="field"><div id="board"></div><div id="call"></div></section><aside id="panel"></aside></main>
 <footer><div class="stick" id="move"><b></b><small>MOVE</small></div>
 <div id="actions"><button id="q"></button><button id="e"></button><button id="dodge"></button></div>
@@ -41,11 +43,18 @@ function add(tag: string, value: string, button?: () => void) {
 }
 function menu(f: Frame) {
   const me = f.seats.find((s) => s.seat === f.me)!;
-  const key = JSON.stringify([
-    f.epoch,
-    f.seats.map((p) => [p.seat, p.hero, p.ready, !!p.away, p.locked]),
-    f.pick,
-  ]);
+  // Other players locking picks must not replace the draft buttons or
+  // interrupt keyboard focus. Ally status is updated independently below.
+  const key = JSON.stringify(
+    f.phase === "draft"
+      ? [f.phase, f.epoch, me.active, f.pick, f.offer, me.build]
+      : [
+          f.phase,
+          f.epoch,
+          f.seats.map((p) => [p.seat, p.hero, p.ready, !!p.away, p.locked]),
+          f.pick,
+        ],
+  );
   if (key === lastMenu) return;
   lastMenu = key;
   const focus = document.activeElement?.textContent;
@@ -110,6 +119,10 @@ function menu(f: Frame) {
           .map(([card, n]) => card + " ×" + n)
           .join(" / ") || "First pick"),
     );
+    const info = add("p", "");
+    info.id = "draft-ally";
+    info.setAttribute("role", "status");
+    info.hidden = true;
   } else if (f.phase === "end") {
     add("small", "MATCH COMPLETE");
     add("h2", f.message);
@@ -141,12 +154,50 @@ function displayAlly(f: Frame) {
   }
 }
 
+let lastBuilds = "";
+function displayBuilds(f: Frame) {
+  const draft = draftAlly(f);
+  const info = document.getElementById("draft-ally");
+  if (info) {
+    info.hidden = !draft;
+    const value = draft ? "Ally · " + draft.name + " — " + draft.status : "";
+    if (info.textContent !== value) info.textContent = value;
+  }
+
+  const groups = teamBuilds(f);
+  const strip = get("team-builds");
+  strip.hidden = !groups;
+  const key = JSON.stringify(groups ?? null);
+  if (key === lastBuilds) return;
+  lastBuilds = key;
+  strip.replaceChildren();
+  if (!groups) return;
+  for (const group of groups) {
+    const column = document.createElement("section");
+    column.className = "build-team";
+    const title = document.createElement("small");
+    title.textContent = group.name + " · COMMITTED BUILDS";
+    column.append(title);
+    for (const player of group.players) {
+      const row = document.createElement("p");
+      const name = document.createElement("b");
+      name.textContent = player.name + " · " + player.hero;
+      name.title = name.textContent;
+      const cards = document.createElement("span");
+      cards.textContent = player.cards;
+      row.append(name, cards);
+      column.append(row);
+    }
+    strip.append(column);
+  }
+}
 function display(f: Frame) {
   if (f.epoch !== frame?.epoch) input.reset();
   frame = f;
   update(f);
   menu(f);
   displayAlly(f);
+  displayBuilds(f);
   const me = f.seats.find((s) => s.seat === f.me)!,
     body = f.bodies.find((b) => b.seat === me.seat);
   const solo = f.phase === "lobby" && f.seats.length === 1;
@@ -227,6 +278,11 @@ function connect() {
   ws.onclose = (e) => {
     input.reset();
     get("ally-hud").hidden = true;
+    const draft = document.getElementById("draft-ally");
+    if (draft) draft.hidden = true;
+    get("team-builds").hidden = true;
+    get("team-builds").replaceChildren();
+    lastBuilds = "";
     frame = undefined;
     lastMenu = "";
     status.hidden = false;
