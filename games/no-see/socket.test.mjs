@@ -28,7 +28,7 @@ test(
     await once(listener, "listening");
     const port = listener.address().port;
     await new Promise((resolve) => listener.close(resolve));
-    const child = spawn(process.execPath, ["prototypes/no-see/server.ts"], {
+    const child = spawn(process.execPath, ["games/no-see/server.ts"], {
       env: { ...process.env, ARENA_KEY: fixtureKey, LOCAL_PORT: String(port) },
       stdio: "ignore",
     });
