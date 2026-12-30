@@ -117,6 +117,61 @@ test("server allows calls only for passenger and never turns them into motion", 
   assert.deepEqual(g.car, parked());
   blind(g);
 });
+test("only the passenger sees the authoritative NEXT expiry, including reset and swap", () => {
+  const g = pair();
+  const ticks = () => g.frame(g.other()).previewTicks;
+  const driverTicks = () => g.frame(g.driver).previewTicks;
+  const empty = () => {
+    assert.equal(ticks(), 0);
+    assert.equal(driverTicks(), 0);
+  };
+  empty();
+  call(g, "left");
+  assert.equal(ticks(), 80);
+  assert.equal(driverTicks(), 0);
+  wait(g, 20);
+  assert.equal(ticks(), 60);
+  call(g, "straight");
+  assert.equal(ticks(), 60); // STRAIGHT changes NOW, not the staged deadline.
+  assert.equal(g.frame(g.other()).preview, "left");
+  wait(g, 59);
+  assert.equal(ticks(), 1);
+  assert.equal(driverTicks(), 0);
+  g.step();
+  empty();
+  assert.equal(g.frame(g.other()).preview, "");
+  call(g, "now");
+  assert.equal(g.active, ""); // An expired command cannot be committed.
+  call(g, "right");
+  wait(g, 20);
+  call(g, "left"); // Re-staging restarts the full window.
+  assert.equal(ticks(), 80);
+  call(g, "now");
+  empty();
+  assert.equal(g.active, "left");
+  call(g, "right");
+  call(g, "brake");
+  empty();
+  wait(g, 20);
+  call(g, "left");
+  g.remove(g.driver);
+  assert.equal(g.frame(g.other()).previewTicks, 0);
+  assert(g.add(g.driver, "A"));
+  empty();
+  wait(g, 60);
+  call(g, "left");
+  assert.equal(ticks(), 80);
+  const firstDriver = g.driver;
+  g.finish(false);
+  empty();
+  assert.notEqual(g.driver, firstDriver);
+  wait(g, 160);
+  call(g, "right");
+  assert.equal(ticks(), 80);
+  assert.equal(driverTicks(), 0);
+  g.finish(false);
+  empty();
+});
 test("two seats, pause, reconnect, expiry and stale inputs", () => {
   let g = pair();
   assert(!g.add("a", "duplicate"));

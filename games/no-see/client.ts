@@ -15,7 +15,7 @@ document.body.innerHTML = `
 </section>
 <section id="strip"><div><small>KM/H</small><b id="speed">00</b><span id="turn">↑</span><small id="pedal"></small></div>
 <div id="live" aria-live="polite"><small>NOW</small><b id="active">-</b></div>
-<div><small>NEXT</small><b id="preview">-</b></div></section>
+<div><small id="preview-label">NEXT</small><b id="preview">-</b></div></section>
 <p id="hint">One drives. One sees.</p>
 <nav aria-label="Controls"></nav>
 </main>`;
@@ -194,6 +194,14 @@ function render(f: Frame) {
   el("turn").style.transform = "rotate(" + f.wheel * 38 + "deg)";
   set("active", phrase(f.active));
   set("preview", phrase(f.preview));
+  // Use only the server's remaining ticks, never a second client timer.
+  const ticks = !f.driving && f.preview ? f.previewTicks : 0;
+  set(
+    "preview-label",
+    ticks > 0
+      ? "NEXT · " + (ticks < 20 ? "<1s" : Math.ceil(ticks / 20) + "s")
+      : "NEXT",
+  );
   el("live").className = f.active;
   const sec = Math.ceil(f.delay / 20);
   const mine = f.seats.find((s) => s.me)!,
@@ -298,6 +306,7 @@ function connect() {
       4004: "Invalid controls",
       4008: "Too many inputs",
     };
+    set("preview-label", "NEXT");
     set("link", "OFFLINE");
     overlay(
       reason[e.code] ?? "Reconnecting.",

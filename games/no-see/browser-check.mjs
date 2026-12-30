@@ -96,7 +96,8 @@ function watch(page, id) {
         x.frames++;
         if (
           f.driving &&
-          (f.road !== null ||
+          (f.previewTicks !== 0 ||
+            f.road !== null ||
             ["route", "seed", "car", "x", "z", "gaps"].some((k) => k in f))
         )
           leaks.push({ id, epoch: f.epoch });
@@ -328,6 +329,67 @@ try {
     assert.equal(d.frame.road, null);
     assert(p.frame.road);
     await buttons();
+    if (leg === 1) {
+      // Verify the staging affordance on the actual touch passenger while
+      // the driver stays parked. Consume it before beginning the drive.
+      const epoch = p.frame.epoch;
+      assert(p === B && d === A);
+      assert(await call(p, "left", epoch));
+      await until(
+        () => p.frame.preview === "left" && p.frame.previewTicks > 0,
+        "passenger countdown staged",
+      );
+      await p.page.waitForFunction(() =>
+        document
+          .querySelector("#preview-label")
+          .textContent.startsWith("NEXT · "),
+      );
+      assert.equal(
+        await d.page.locator("#preview-label").textContent(),
+        "NEXT",
+      );
+      assert.equal(d.frame.previewTicks, 0);
+      // Check the timer in landscape without stealing the road view.
+      const layoutOk = () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.querySelector("#preview-label").getBoundingClientRect()
+          .right <= innerWidth &&
+        [...document.querySelectorAll("nav button")].every(
+          (el) => el.getBoundingClientRect().bottom <= innerHeight,
+        );
+      assert(await b.evaluate(layoutOk));
+      await b.setViewportSize({ width: 390, height: 844 });
+      await b.waitForFunction(() => innerHeight > innerWidth);
+      await buttons();
+      assert(await call(p, "left", epoch));
+      await p.page.waitForFunction(() =>
+        document
+          .querySelector("#preview-label")
+          .textContent.startsWith("NEXT · "),
+      );
+      assert(await b.evaluate(layoutOk));
+      await b.setViewportSize({ width: 680, height: 410 });
+      await b.waitForFunction(() => innerWidth > innerHeight);
+      await buttons();
+      // Re-stage after rotation rather than assuming the old call is live.
+      assert(await call(p, "left", epoch));
+      await until(
+        () => p.frame.preview === "left" && p.frame.previewTicks > 20,
+        "fresh countdown after resize",
+      );
+      assert(await call(p, "now", epoch));
+      await until(
+        () => !p.frame.preview && p.frame.previewTicks === 0,
+        "consumed countdown",
+      );
+      await p.page.waitForFunction(
+        () => document.querySelector("#preview-label").textContent === "NEXT",
+      );
+      assert(await call(p, "straight", epoch));
+      console.log(
+        "PASS passenger expiry indicator, landscape and portrait layout, driver unchanged",
+      );
+    }
     while (d.frame.results.length < leg || p.frame.results.length < leg) {
       await until(
         () =>
@@ -414,11 +476,38 @@ try {
     ),
   );
   assert(sizes[0] > sizes[1], "NOW more prominent than NEXT in landscape");
+  await a.waitForFunction(() =>
+    document.querySelector("#preview-label").textContent.startsWith("NEXT · "),
+  );
+  assert.equal(await b.locator("#preview-label").textContent(), "NEXT");
+  await a.waitForFunction(
+    () => document.querySelector("#preview-label").textContent === "NEXT · <1s",
+    null,
+    { timeout: 5500 },
+  );
+  await until(
+    () => !A.frame.preview && A.frame.previewTicks === 0,
+    "server deadline clears preview",
+  );
+  await a.waitForFunction(
+    () => document.querySelector("#preview-label").textContent === "NEXT",
+  );
+  await a.keyboard.press("Space");
+  assert(!A.frame.preview);
+  await a.keyboard.press("a");
+  await until(
+    () => A.frame.preview === "left" && A.frame.previewTicks > 20,
+    "fresh preview after expiry",
+  );
   await a.keyboard.press("Space");
   await until(
     () => [A, B].every((x) => x.frame.active === "left" && !x.frame.preview),
     "NOW consumes preview",
   );
+  await a.waitForFunction(
+    () => document.querySelector("#preview-label").textContent === "NEXT",
+  );
+  console.log("PASS actual desktop expiry, <1s, re-stage and NOW clearing");
   await b.setViewportSize({ width: 390, height: 844 });
   await b.waitForFunction(
     () =>
