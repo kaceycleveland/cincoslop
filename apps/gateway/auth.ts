@@ -63,6 +63,16 @@ export function identity(req: IncomingMessage): User | undefined {
       admin: admins.includes(row.id),
     };
 }
+// Log only Discord's short error code, never the request or a token.
+async function rejected(step: string, response: globalThis.Response) {
+  const body = (await response.json().catch(() => null)) as {
+    error?: unknown;
+  } | null;
+  const reason = typeof body?.error === "string" ? body.error : "no error code";
+  return Error(
+    `Discord ${step} returned ${response.status}: ${reason.slice(0, 100)}`,
+  );
+}
 export function auth(app: Express) {
   app.get("/auth/login", (req, res) => {
     const slug = findGame(String(req.query.game))?.slug || "";
@@ -113,7 +123,7 @@ export function auth(app: Express) {
         }),
         signal: AbortSignal.timeout(8000),
       });
-      if (!result.ok) throw Error();
+      if (!result.ok) throw await rejected("token exchange", result);
       const { access_token } = (await result.json()) as {
         access_token: string;
       };
@@ -121,12 +131,13 @@ export function auth(app: Express) {
         headers: { authorization: "Bearer " + access_token },
         signal: AbortSignal.timeout(8000),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) throw await rejected("profile request", response);
       const profile = (await response.json()) as {
         id: string;
         username: string;
       };
-      if (!profile.id || !profile.username) throw Error();
+      if (!profile.id || !profile.username)
+        throw Error("Discord profile is missing an id or username");
       establish(res, {
         id: profile.id,
         name: profile.username,
@@ -134,9 +145,11 @@ export function auth(app: Express) {
         expires: Date.now() + 86400000,
       });
       res.redirect(origin(request.slug));
-    } catch {
+    } catch (error) {
+      console.error("Discord sign-in failed:", error);
+      // Cloudflare replaces 502 and 504 bodies with its own error page.
       res
-        .status(502)
+        .status(503)
         .send("Discord sign-in failed. Return to Cinco and try again.");
     }
   });
