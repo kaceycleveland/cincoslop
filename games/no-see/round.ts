@@ -315,6 +315,12 @@ export class Lobby {
       pedal: this.input.pedal,
       active: this.active,
       preview: this.preview,
+      // A staged call has a server-clock deadline. Only the navigator needs
+      // its countdown; the driver must keep following NOW.
+      previewTicks:
+        !driving && phase === "run" && this.preview
+          ? Math.max(0, this.stageEnd - this.clock)
+          : 0,
       seats: [...this.players].map(([key, p]) => ({
         me: key === id,
         name: p.name,

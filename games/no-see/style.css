@@ -204,6 +204,10 @@ h1 {
 #strip small {
   display: block;
 }
+#preview-label {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 #turn {
   display: inline-block;
   font-size: 22px;
