@@ -65,7 +65,10 @@ type Bolt = {
 type Pool = { pos: Point; owner: number; until: number; damage: number };
 export class Battle {
   t = 0;
-  walls = layouts[0];
+  walls: Point[];
+  constructor(layout: 0 | 1 = 0) {
+    this.walls = layouts[layout].map((p) => ({ ...p }));
+  }
   bodies: Body[] = [];
   bolts: Bolt[] = [];
   pools: Pool[] = [];

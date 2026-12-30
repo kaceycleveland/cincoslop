@@ -84,7 +84,16 @@ export const layouts = [
     { x: 4, z: 2.5 },
     { x: -4, z: -2.5 },
   ],
+  [
+    { x: 4, z: -2.5 },
+    { x: -4, z: 2.5 },
+  ],
 ];
+// The server's match seed chooses the starting diagonal, then rounds
+// alternate. Each layout is 180-degree symmetric for either team.
+export function layoutForRound(seed: number, round: number): 0 | 1 {
+  return (seed ^ round) & 1 ? 1 : 0;
+}
 export function zone(t: number) {
   const f = Math.max(0, Math.min(1, (t - 400) / 500));
   return { x: 12 - 10 * f, z: 9 - 7 * f, damage: Math.round(40 + 60 * f) };

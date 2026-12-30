@@ -100,6 +100,47 @@ const shot = async (p, name) => {
   );
   await p.screenshot({ path: "test-results/" + name + ".png" });
 };
+// Verify the actual server-selected walls in every browser, and capture
+// the board before inputs (both diagonal variants). Screenshot review uses
+// the painted wall centers, not merely a value copied from the frame.
+let firstDuelLayout;
+async function inspectLayout(group, mode, round, previous) {
+  await until(
+    () => group.every((x) => x.f?.phase === "fight" && x.f.round === round),
+    "layout round",
+  );
+  const walls = group[0].f.walls;
+  const expected = [
+    [
+      { x: 4, z: 2.5 },
+      { x: -4, z: -2.5 },
+    ],
+    [
+      { x: 4, z: -2.5 },
+      { x: -4, z: 2.5 },
+    ],
+  ];
+  assert(expected.some((x) => JSON.stringify(x) === JSON.stringify(walls)));
+  for (const p of group) assert.deepEqual(p.f.walls, walls);
+  if (previous) assert.notDeepEqual(walls, previous);
+  if (round === 1 && mode === "duel") firstDuelLayout = walls;
+  if (round === 1 && mode === "teams" && firstDuelLayout)
+    assert.notDeepEqual(walls, firstDuelLayout);
+  if (round <= 2) {
+    const p = group[0].p;
+    await p.evaluate(
+      () =>
+        new Promise((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(r)),
+        ),
+    );
+    await p.locator("#board").screenshot({
+      path: "test-results/layout-" + mode + "-" + round + ".png",
+    });
+  }
+  console.log("layout", mode, round, JSON.stringify(walls));
+  return walls;
+}
 async function choose(player, hero) {
   await player.p.locator(".hero", { hasText: hero }).click();
   await until(
@@ -175,7 +216,9 @@ async function duel(a, b) {
   await b.p.reload();
   await until(() => b.f?.phase === "fight" && b.f.me === seat, "rejoin");
   console.log("rejoined", seat);
+  let previousLayout;
   for (let round = 1; round <= 3; round++) {
+    previousLayout = await inspectLayout([a, b], "duel", round, previousLayout);
     await until(() => a.f.phase === "fight" && a.f.round === round, "round");
     const sign = round % 2 ? 1 : -1,
       key = sign > 0 ? "d" : "a";
@@ -217,22 +260,36 @@ async function advanceAndFire({ p }, index, round) {
   const sign = round % 2 ? 1 : -1;
   const row = index === 0 ? -1 : 1;
   const actor = players[index];
-  const vertical = row < 0 ? "s" : "w";
   const horizontal = sign > 0 ? "d" : "a";
-  await p.keyboard.down(vertical);
-  await until(
-    () => actor.f.bodies[index].pos.z * row < 0.24,
-    "reach central lane",
-    4000,
+  // Stop and observe the accepted position after releasing vertical input.
+  // The old one-sided test could pass after overshooting the 1.2-unit
+  // center passage, especially with Swiftstep or delayed browser callbacks.
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const z = actor.f.bodies[index].pos.z;
+    if (Math.abs(z) <= 0.4) break;
+    const vertical = z > 0 ? "w" : "s";
+    await p.keyboard.down(vertical);
+    await sleep(80);
+    await p.keyboard.up(vertical);
+    await sleep(160);
+  }
+  assert(
+    Math.abs(actor.f.bodies[index].pos.z) <= 0.4,
+    "settled center lane " + JSON.stringify(actor.f.bodies[index].pos),
   );
-  await p.keyboard.up(vertical);
   await p.keyboard.down(horizontal);
-  await until(
-    () => actor.f.bodies[index].pos.x * sign >= 5.35,
-    "cross pillars",
-    6000,
-  );
-  await p.keyboard.up(horizontal);
+  try {
+    await until(
+      () => actor.f.bodies[index].pos.x * sign >= 5.35,
+      "cross pillars",
+      6000,
+    );
+  } catch (e) {
+    console.error("cross position", actor.f.bodies[index].pos, actor.f.walls);
+    throw e;
+  } finally {
+    await p.keyboard.up(horizontal);
+  }
   const box = await p.locator("#board").boundingBox();
   await p.mouse.move(
     box.x + box.width * (0.5 + (sign * 8) / 26),
@@ -254,7 +311,14 @@ async function teamMatch(a, b) {
     [0, 1, 0, 1],
   );
   await shot(a.p, "teams");
+  let previousLayout;
   for (let round = 1; round <= 3; round++) {
+    previousLayout = await inspectLayout(
+      players,
+      "teams",
+      round,
+      previousLayout,
+    );
     await until(
       () => players.every((x) => x.f.phase === "fight" && x.f.round === round),
       "team round",

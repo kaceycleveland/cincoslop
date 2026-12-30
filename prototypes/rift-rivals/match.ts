@@ -1,5 +1,5 @@
 import { Battle, fighter, type Build } from "./combat.ts";
-import { deck, teams, type Card, type Hero } from "./rules.ts";
+import { deck, layoutForRound, teams, type Card, type Hero } from "./rules.ts";
 import { empty, type Action } from "./protocol.ts";
 type Seat = {
   id: string;
@@ -104,7 +104,9 @@ export class Match {
   }
   start() {
     this.round++;
-    const battle = (this.battle = new Battle());
+    const battle = (this.battle = new Battle(
+      layoutForRound(this.seed, this.round),
+    ));
     this.active.forEach((p, i) => {
       const side = (p.team === 0 ? -1 : 1) * (this.round % 2 ? 1 : -1);
       battle.bodies.push(
@@ -277,7 +279,7 @@ export class Match {
         }),
       ),
       t: b.t,
-      walls: b.walls,
+      walls: b.walls.map((p) => ({ ...p })),
       bodies: b.bodies.map(({ input, last, ...body }) => body),
       bolts: b.bolts,
       pools: b.pools,
