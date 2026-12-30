@@ -3,10 +3,14 @@ import { cards, heroes, kits, teams, colors } from "./rules.ts";
 import type { Frame } from "./match.ts";
 import { controls } from "./input.ts";
 import { arena } from "./scene.ts";
+import { teammateHud } from "./ally-hud.ts";
 import "./style.css";
 const root = document.getElementById("root")!;
 document.title = "Rift Rivals • Cinco";
 root.innerHTML = `<header><strong>RIFT <i>RIVALS</i></strong><span id="score"></span><strong id="time"></strong></header>
+<section id="ally-hud" aria-label="Teammate status" hidden>
+<div class="ally-identity"><span id="ally-name"></span><span id="ally-hp"></span><span id="ally-status"></span></div>
+<div class="ally-abilities"><span class="ally-ability" id="ally-q"><span class="ally-ability-name"></span><span class="ally-ability-state"></span></span><span class="ally-ability" id="ally-e"><span class="ally-ability-name"></span><span class="ally-ability-state"></span></span><span class="ally-ability" id="ally-dodge"><span class="ally-ability-name"></span><span class="ally-ability-state"></span></span></div></section>
 <main><section id="field"><div id="board"></div><div id="call"></div></section><aside id="panel"></aside></main>
 <footer><div class="stick" id="move"><b></b><small>MOVE</small></div>
 <div id="actions"><button id="q"></button><button id="e"></button><button id="dodge"></button></div>
@@ -120,11 +124,29 @@ function menu(f: Frame) {
       .find((e) => e.textContent === focus)
       ?.focus();
 }
+function displayAlly(f: Frame) {
+  const model = teammateHud(f);
+  get("ally-hud").hidden = !model;
+  if (!model) return;
+  const name = "Ally · " + model.name + " · " + model.hero;
+  get("ally-name").textContent = name;
+  get("ally-name").title = name;
+  get("ally-hp").textContent = "HP " + model.hp + "/" + model.max;
+  get("ally-status").textContent = model.status;
+  for (const ability of model.abilities) {
+    const chip = get("ally-" + ability.slot);
+    chip.dataset.state = ability.state;
+    chip.querySelector(".ally-ability-name")!.textContent = ability.name;
+    chip.querySelector(".ally-ability-state")!.textContent = ability.text;
+  }
+}
+
 function display(f: Frame) {
   if (f.epoch !== frame?.epoch) input.reset();
   frame = f;
   update(f);
   menu(f);
+  displayAlly(f);
   const me = f.seats.find((s) => s.seat === f.me)!,
     body = f.bodies.find((b) => b.seat === me.seat);
   const solo = f.phase === "lobby" && f.seats.length === 1;
@@ -204,6 +226,7 @@ function connect() {
   };
   ws.onclose = (e) => {
     input.reset();
+    get("ally-hud").hidden = true;
     frame = undefined;
     lastMenu = "";
     status.hidden = false;
