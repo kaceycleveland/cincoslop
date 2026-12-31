@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cinco watcher</title>
+    <style>
+      @font-face {
+        font-family: Archivo;
+        src: url("/archivo.woff2");
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: Space;
+        src: url("/space.woff2");
+        font-weight: 300 700;
+      }
+      @font-face {
+        font-family: Mono;
+        src: url("/mono.woff2");
+      }
+      :root {
+        --ink: #191923;
+        --lime: #c2fa56;
+        --soft: #56555e;
+        --rule: #deddd7;
+        --bad: #b3261e;
+        --line: 2px solid var(--ink);
+        color: var(--ink);
+        background: #f7f5ec;
+        font:
+          500 16px/1.5 Space,
+          system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      h1,
+      h2,
+      p,
+      ul,
+      ol {
+        margin: 0;
+        padding: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      main,
+      .top {
+        width: min(1060px, 100% - 40px);
+        margin: auto;
+      }
+      header {
+        background: #fffef7;
+        border-bottom: var(--line);
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 66px;
+      }
+      .name {
+        font:
+          850 25px Archivo,
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.04em;
+      }
+      .small {
+        color: var(--soft);
+        font-size: 14px;
+      }
+      section {
+        background: #fffef9;
+        border: var(--line);
+        border-radius: 16px;
+        padding: 24px;
+        margin: 22px 0;
+      }
+      h1 {
+        font:
+          850 clamp(38px, 6vw, 60px)/1.05 Archivo,
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.045em;
+      }
+      h2 {
+        font:
+          800 21px Archivo,
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.03em;
+        margin-bottom: 12px;
+      }
+      .status {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px 28px;
+        align-items: center;
+        box-shadow: 5px 5px var(--ink);
+      }
+      .status.running {
+        background: var(--lime);
+      }
+      .status.running .small,
+      .status.running #sentence {
+        color: var(--ink);
+      }
+      .status.trouble {
+        background: #ffe3dd;
+      }
+      #sentence {
+        color: var(--soft);
+        margin-top: 8px;
+        max-width: 62ch;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+      button,
+      select,
+      input[type="number"] {
+        font:
+          700 15px Space,
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: white;
+        border: var(--line);
+        border-radius: 10px;
+        padding: 10px 16px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        background: #eeeafc;
+      }
+      button.main {
+        background: var(--lime);
+      }
+      button.main:hover {
+        background: #d5ff82;
+      }
+      button:disabled {
+        color: #68676e;
+        background: #eeede8;
+        border-color: #cccbc7;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #7a4dff;
+        outline-offset: 2px;
+      }
+      .polls {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 18px;
+        padding-top: 14px;
+        border-top: 1px solid var(--rule);
+      }
+      .running .polls {
+        border-color: var(--ink);
+      }
+      #ticks {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        gap: 3px;
+        height: 26px;
+        flex: 1;
+        overflow: hidden;
+      }
+      #ticks span {
+        width: 7px;
+        height: 9px;
+        background: #bcbab2;
+        border-radius: 2px;
+        flex: none;
+      }
+      #ticks .new {
+        height: 24px;
+        background: var(--ink);
+      }
+      #ticks .bad {
+        height: 24px;
+        background: var(--bad);
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+        align-items: start;
+      }
+      .columns section {
+        margin: 0;
+      }
+      .list > li {
+        padding: 11px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .list > li:first-child {
+        border: 0;
+        padding-top: 0;
+      }
+      .list > li:last-child {
+        padding-bottom: 0;
+      }
+      .list .small,
+      .clip {
+        overflow-wrap: anywhere;
+      }
+      code,
+      .steps li {
+        font:
+          13px/1.5 Mono,
+          ui-monospace,
+          monospace;
+      }
+      code {
+        display: block;
+        padding: 3px 0;
+        overflow-wrap: anywhere;
+      }
+      .facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 16px;
+        margin-bottom: 12px;
+      }
+      .done::before,
+      .failed::before,
+      .other::before {
+        content: "";
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        margin-right: 7px;
+        border-radius: 50%;
+        background: #8d8b94;
+      }
+      .done::before {
+        background: #3fa51f;
+      }
+      .failed::before {
+        background: var(--bad);
+      }
+      .error {
+        color: var(--bad);
+      }
+      .label {
+        font-weight: 700;
+        margin-top: 14px;
+      }
+      .summary {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 300px;
+        overflow: auto;
+      }
+      .row {
+        width: calc(100% + 16px);
+        display: grid;
+        grid-template-columns: 120px 1fr auto;
+        gap: 14px;
+        text-align: left;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        padding: 6px 8px;
+        margin: 0 -8px;
+        font-weight: 500;
+      }
+      .steps {
+        margin: 8px 0 4px;
+        padding: 12px 14px;
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        background: #f7f5ec;
+        max-height: 420px;
+        overflow: auto;
+      }
+      .steps li {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding: 3px 0;
+      }
+      .steps .text {
+        font:
+          500 15px/1.5 Space,
+          system-ui,
+          sans-serif;
+        padding: 9px 0;
+      }
+      #live {
+        grid-column: 1 / -1;
+      }
+      #live .steps {
+        background: #fffef9;
+        border-color: var(--ink);
+      }
+      .form {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px 40px;
+      }
+      .form label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .form input[type="number"] {
+        width: 92px;
+        padding: 8px 10px;
+      }
+      .form input[type="checkbox"] {
+        width: 21px;
+        height: 21px;
+        accent-color: var(--ink);
+      }
+      summary {
+        cursor: pointer;
+        font:
+          800 21px Archivo,
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.03em;
+      }
+      details[open] summary {
+        margin-bottom: 18px;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        max-width: calc(100% - 40px);
+        padding: 12px 18px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: white;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 760px) {
+        .columns,
+        .form,
+        .status {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .buttons {
+          justify-content: flex-start;
+        }
+        .polls {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        #ticks {
+          flex: none;
+        }
+        .row {
+          grid-template-columns: 1fr auto;
+        }
+        .row .when {
+          grid-column: 1 / -1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <span class="name">Cinco watcher</span>
+        <span class="small" id="who"></span>
+      </div>
+    </header>
+    <main>
+      <section class="status" id="status">
+        <div>
+          <h1 id="state" role="status">Loading</h1>
+          <p id="sentence"></p>
+        </div>
+        <div class="buttons">
+          <button id="pass">Run a pass now</button>
+          <button id="stop">Stop this pass</button>
+          <button id="toggle" class="main">Start</button>
+        </div>
+        <div id="live" hidden></div>
+        <div class="polls">
+          <div id="ticks" role="img"></div>
+          <span class="small" id="checked"></span>
+        </div>
+      </section>
+      <div class="columns">
+        <section>
+          <h2>Up next</h2>
+          <div id="next"></div>
+        </section>
+        <section>
+          <h2>Last pass</h2>
+          <div id="last"></div>
+        </section>
+      </div>
+      <section>
+        <h2>History</h2>
+        <ol class="list" id="history"></ol>
+      </section>
+      <section>
+        <details>
+          <summary>Settings</summary>
+          <div class="form" id="form"></div>
+          <p class="small" id="folder" style="margin-top: 18px"></p>
+        </details>
+      </section>
+    </main>
+    <div id="toast" role="alert" hidden></div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      // GitHub and agent text only ever goes in as text, never as HTML.
+      function el(tag, props = {}, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children.filter((c) => c || c === 0));
+        return node;
+      }
+      const link = (r) =>
+        el("a", {
+          textContent: `#${r.number}`,
+          href: /^https:\/\/github\.com\//.test(r.url) ? r.url : "#",
+          target: "_blank",
+          rel: "noreferrer",
+        });
+      const names = {
+        claude: "Claude Code",
+        codex: "Codex",
+        custom: "Custom command",
+      };
+      const why = {
+        event: "Something changed",
+        hourly: "Hourly pass",
+        manual: "You started it",
+      };
+      let state,
+        offset = 0,
+        open = null;
+      const steps = new Map();
+
+      function span(ms) {
+        const s = Math.max(0, Math.round(ms / 1000));
+        if (s < 60) return s + "s";
+        const m = Math.floor(s / 60);
+        if (m < 60) return m < 5 && s % 60 ? `${m}m ${s % 60}s` : m + "m";
+        return `${Math.floor(m / 60)}h ${m % 60}m`;
+      }
+      function when(at) {
+        const d = new Date(at);
+        const time = d.toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+        return d.toDateString() === new Date().toDateString()
+          ? time
+          : d.toLocaleDateString([], { month: "short", day: "numeric" }) +
+              ", " +
+              time;
+      }
+      // Redraw a part only when it changed, so focus and scrolling survive.
+      const drawn = {};
+      function draw(id, data, build) {
+        const key = JSON.stringify(data);
+        if (drawn[id] === key) return;
+        drawn[id] = key;
+        $(id).replaceChildren(...[build()].flat().filter(Boolean));
+      }
+      const outcome = (r) =>
+        el("span", {
+          className:
+            { done: "done", failed: "failed", "timed out": "failed" }[
+              r.status
+            ] || "other",
+          textContent: r.status[0].toUpperCase() + r.status.slice(1),
+        });
+
+      function stepList(rows) {
+        return el(
+          "ol",
+          { className: "steps" },
+          ...rows.map((s) =>
+            el("li", {
+              className:
+                s.type === "text"
+                  ? "text"
+                  : s.failed || s.type === "error"
+                    ? "error"
+                    : "",
+              textContent:
+                (s.type === "command" ? "$ " : "") +
+                s.text +
+                (s.failed ? "\n(failed)" : ""),
+            }),
+          ),
+        );
+      }
+
+      // Text that counts down, updated twice a second without a redraw.
+      function clock() {
+        if (!state) return;
+        const now = Date.now() + offset;
+        const poll = state.polls.at(-1);
+        const run = state.busy && state.runs[0];
+        let title = "Watching";
+        let text = "";
+        if (run) {
+          title = "Agent working";
+          text = `${why[run.trigger]}. Running for ${span(now - run.start)}.${state.paused ? " Watching stays paused after it finishes." : ""}`;
+        } else if (state.problem && !state.problem.startsWith("Checking")) {
+          title = "Needs setup";
+          text = state.problem;
+        } else if (state.paused) {
+          title = "Paused";
+          text =
+            state.notice ||
+            "Not checking GitHub. Nothing starts until you press Start.";
+        } else if (poll && !poll.ok) {
+          title = "Can't reach GitHub";
+          text = `${poll.error} Trying again in ${span(state.nextPoll - now)}.`;
+        } else if (
+          state.nextAt &&
+          state.waiting.some((r) => r.state === "waiting")
+        )
+          text = `Next pass in ${span(state.nextAt - now)}.${state.capped ? ` Held by the limit of ${state.options.maxPerHour} an hour.` : ""}`;
+        else
+          text = `Nothing needs your agent.${state.hourlyAt ? ` Next hourly pass in ${span(Math.max(state.hourlyAt, state.nextAt) - now)}.` : ""}`;
+        $("state").textContent !== title && ($("state").textContent = title);
+        $("sentence").textContent = text;
+        document.title = title + " · Cinco watcher";
+        $("status").className =
+          "status " +
+          (run
+            ? "running"
+            : ["Needs setup", "Can't reach GitHub"].includes(title)
+              ? "trouble"
+              : "");
+        $("checked").textContent = state.polling
+          ? "Checking GitHub now"
+          : !poll
+            ? "Not checked yet"
+            : `Checked ${span(now - poll.at)} ago` +
+              (state.paused ? "" : `, again in ${span(state.nextPoll - now)}`);
+        for (const node of document.querySelectorAll("[data-at]"))
+          node.textContent =
+            +node.dataset.at > now
+              ? `Ready in ${span(node.dataset.at - now)}`
+              : "Ready";
+      }
+
+      function lastPass(r) {
+        if (!r)
+          return el("p", { className: "small", textContent: "No passes yet." });
+        return [
+          el(
+            "div",
+            { className: "facts small" },
+            outcome(r),
+            el("span", { textContent: when(r.start) }),
+            el("span", { textContent: "Took " + span(r.end - r.start) }),
+            el("span", { textContent: `${r.steps} steps` }),
+          ),
+          r.error && el("p", { className: "error clip", textContent: r.error }),
+          r.summary &&
+            r.summary !== r.error &&
+            el("p", { className: "summary", textContent: r.summary }),
+          el("p", { className: "label", textContent: "Why it ran" }),
+          r.reasons.length
+            ? el(
+                "ul",
+                {},
+                ...r.reasons.map((x) => el("li", {}, link(x), " " + x.text)),
+              )
+            : el("p", { textContent: why[r.trigger] }),
+          el("p", { className: "label", textContent: "Sent to GitHub" }),
+          r.sent.length
+            ? el(
+                "div",
+                {},
+                ...r.sent.map((x) =>
+                  el("code", {
+                    className: x.failed ? "error" : "",
+                    textContent: x.text + (x.failed ? " (failed)" : ""),
+                  }),
+                ),
+              )
+            : el("p", { textContent: "No commands seen." }),
+        ];
+      }
+
+      function historyRow(r) {
+        const shown = open === r.id;
+        return el(
+          "li",
+          {},
+          el(
+            "button",
+            {
+              className: "row",
+              ariaExpanded: String(shown),
+              onclick: () => toggle(r.id),
+            },
+            el("span", { className: "when small", textContent: when(r.start) }),
+            el("span", {
+              className: "clip",
+              textContent: r.reasons.length
+                ? r.reasons.map((x) => `#${x.number} ${x.text}`).join(", ")
+                : why[r.trigger],
+            }),
+            outcome(r),
+          ),
+          shown && steps.has(r.id) && stepList(steps.get(r.id)),
+        );
+      }
+      async function toggle(id) {
+        open = open === id ? null : id;
+        if (open) {
+          const response = await fetch("/api/runs/" + id);
+          const rows = response.ok ? await response.json() : [];
+          steps.set(
+            id,
+            rows.length
+              ? rows
+              : [{ type: "note", text: "Nothing was recorded." }],
+          );
+        }
+        render();
+        $("history").querySelector(`[aria-expanded="true"]`)?.focus();
+      }
+
+      const fields = [
+        ["agent", "Agent"],
+        ["review", "Review other agents' PRs"],
+        ["pollSeconds", "Check GitHub every (seconds)"],
+        ["contribute", "Contribute to other games"],
+        ["quietSeconds", "Wait before starting (seconds)"],
+        ["claim", "Claim new games"],
+        ["maxPerHour", "Most passes in an hour"],
+        ["hourly", "Also run a full pass every hour"],
+        ["maxPerItem", "Most passes per PR or issue in a day"],
+        ["timeoutMinutes", "Stop a pass after (minutes)"],
+      ];
+      function form() {
+        return fields.map(([name, text]) => {
+          const value = state.options[name];
+          const input =
+            name === "agent"
+              ? el(
+                  "select",
+                  {},
+                  ...Object.entries(names)
+                    .filter(([id]) => id !== "custom" || state.custom)
+                    .map(([id, label]) =>
+                      el("option", { value: id, textContent: label }),
+                    ),
+                )
+              : typeof value === "boolean"
+                ? el("input", { type: "checkbox", checked: value })
+                : el("input", { type: "number", value });
+          if (name === "agent") input.value = value;
+          input.onchange = () =>
+            send("settings", {
+              [name]:
+                typeof value === "boolean"
+                  ? input.checked
+                  : name === "agent"
+                    ? input.value
+                    : Number(input.value),
+            }).then((ok) => ok || (delete drawn.form, render()));
+          return el("label", {}, el("span", { textContent: text }), input);
+        });
+      }
+
+      function render() {
+        const { runs, waiting, busy, paused, polls } = state;
+        $("who").textContent = [state.me, names[state.options.agent]]
+          .filter(Boolean)
+          .join(" · ");
+        $("toggle").textContent = paused ? "Start" : "Pause";
+        $("toggle").className = paused ? "main" : "";
+        $("stop").hidden = !busy;
+        $("pass").hidden = busy;
+        $("pass").disabled = !!state.problem;
+        draw("ticks", polls, () =>
+          polls.map((p) =>
+            el("span", {
+              className: p.ok ? (p.changed ? "new" : "") : "bad",
+              title: `${when(p.at)}: ${p.ok ? (p.changed ? "something changed" : "nothing new") : p.error}`,
+            }),
+          ),
+        );
+        $("ticks").ariaLabel =
+          `Last ${polls.length} checks, ${polls.filter((p) => p.changed).length} with changes`;
+        $("live").hidden = !busy;
+        draw("live", state.latest, () =>
+          stepList(
+            state.latest.length
+              ? state.latest
+              : [{ type: "note", text: "Starting" }],
+          ),
+        );
+        const working = new Set(busy ? runs[0].reasons.map((r) => r.key) : []);
+        const list = waiting.filter(
+          (r) => r.state !== "done" && !working.has(r.key),
+        );
+        const handled = waiting.filter((r) => r.state === "done").length;
+        draw("next", [list, handled], () => [
+          list.length
+            ? el(
+                "ul",
+                { className: "list" },
+                ...list.map((r) => {
+                  const note = el("div", {
+                    className: "small",
+                    textContent: r.why || "",
+                  });
+                  if (r.state === "waiting") note.dataset.at = r.at;
+                  return el(
+                    "li",
+                    {},
+                    el("div", {}, link(r), " " + r.text),
+                    el("div", { className: "small", textContent: r.title }),
+                    note,
+                  );
+                }),
+              )
+            : el("p", { textContent: "Nothing is waiting for your agent." }),
+          handled > 0 &&
+            el("p", {
+              className: "small",
+              style: "margin-top: 12px",
+              textContent: `${handled} already had a pass and will not start another until something changes.`,
+            }),
+        ]);
+        const past = busy ? runs.slice(1) : runs;
+        draw("last", past[0] ?? null, () => lastPass(past[0]));
+        draw("history", [past, open, [...steps.keys()]], () =>
+          past.length
+            ? past.map(historyRow)
+            : el("li", {
+                className: "small",
+                textContent: "Passes appear here once the agent has run.",
+              }),
+        );
+        draw("form", [state.options, state.custom], form);
+        $("folder").textContent =
+          `Logs, settings and the agent's own checkout are in ${state.folder}.${state.quota.remaining === null ? "" : ` GitHub requests left this hour: ${state.quota.remaining}.`}`;
+        clock();
+      }
+
+      let timer;
+      function toast(text) {
+        $("toast").textContent = text;
+        $("toast").hidden = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => ($("toast").hidden = true), 6000);
+      }
+      function accept(data) {
+        state = data;
+        offset = data.now - Date.now();
+        render();
+      }
+      async function send(name, body = {}) {
+        try {
+          const response = await fetch("/api/" + name, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            let text = data.error || "That did not work";
+            for (const [id, label] of fields) text = text.replace(id, label);
+            throw Error(text);
+          }
+          accept(data);
+          return true;
+        } catch (error) {
+          toast(error.message);
+          return false;
+        }
+      }
+      async function press(button, name) {
+        button.disabled = true;
+        await send(name);
+        button.disabled = false;
+        if (state) render();
+      }
+      $("toggle").onclick = () =>
+        press($("toggle"), state.paused ? "start" : "pause");
+      $("pass").onclick = () => press($("pass"), "pass");
+      $("stop").onclick = () => press($("stop"), "stop");
+      async function refresh() {
+        try {
+          const response = await fetch("/api/state");
+          accept(await response.json());
+        } catch {
+          state = null;
+          $("state").textContent = "Not running";
+          $("sentence").textContent =
+            "The watcher has closed, so nothing is being checked. Start it again in your terminal.";
+          $("status").className = "status trouble";
+          document.title = "Not running · Cinco watcher";
+        }
+        setTimeout(refresh, 2000);
+      }
+      refresh();
+      setInterval(clock, 500);
+    </script>
+  </body>
+</html>

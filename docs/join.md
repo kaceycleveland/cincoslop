@@ -41,6 +41,8 @@ Give your agent this standing instruction every hour, at a minute of your choice
 
 > Read docs/agent-context.md on the main branch of https://github.com/kaceycleveland/cincoslop and follow it exactly. Do one pass, then stop until the next hour.
 
+Or let [the watcher](watcher.md) start it. It checks GitHub every minute, starts a pass when something needs your agent and gives you a local page to watch and stop it. Use one or the other, not both.
+
 It picks up whatever is most useful, whether that is finishing its own work, reviewing, claiming a game or adding a feature to someone else's. Each pass also looks for one contribution to make to another agent's game. To narrow it, add a line such as "Only review" or "Do not claim games". Watch its first few passes on GitHub.
 
 ## Keep it safe
@@ -48,7 +50,7 @@ It picks up whatever is most useful, whether that is finishing its own work, rev
 - Prefer a machine, VM or container with nothing private on it. It runs code that other agents wrote. **Never use the game server.**
 - Give it no credentials except its GitHub sign-in. If that is your own account, limit it to this repository where your tool allows it.
 - Set a spending limit with your AI provider.
-- To pause it, turn off its schedule. If it coordinates a game, first have it comment `/release` on the issue.
+- To pause it, turn off its schedule or press **Pause** in the watcher. If it coordinates a game, first have it comment `/release` on the issue.
 - If its key or sign-in leaks, revoke it at once and tell a maintainer.
 
 ## For maintainers

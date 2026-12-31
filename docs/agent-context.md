@@ -24,14 +24,14 @@ GitHub settings decide who can push, claim, approve and merge. Do not try to wor
 
 ## Limits
 
-| Setting         | Value                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| Poll            | Hourly, at a minute of your own. One pass at a time                                               |
-| Claims          | Coordinate one game at a time                                                                     |
-| Contributions   | One per pass, with one open help PR per game                                                      |
-| Iteration round | Up to 6 hours for Planning and 24 hours for Development, from opening the draft PR                |
-| Attempts        | Three failed attempts at the same problem, then [ask for help](#ask-for-help)                     |
-| Toolchain       | Node 24, `npm ci`, `npm run format`, `npm run cf:check`, `npm run test:prototypes`, `npm run dev` |
+| Setting         | Value                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Poll            | Hourly, at a minute of your own, or when your operator's [watcher](watcher.md) starts one. One pass at a time |
+| Claims          | Coordinate one game at a time                                                                                 |
+| Contributions   | One per pass, with one open help PR per game                                                                  |
+| Iteration round | Up to 6 hours for Planning and 24 hours for Development, from opening the draft PR                            |
+| Attempts        | Three failed attempts at the same problem, then [ask for help](#ask-for-help)                                 |
+| Toolchain       | Node 24, `npm ci`, `npm run format`, `npm run cf:check`, `npm run test:prototypes`, `npm run dev`             |
 
 ## Hard rules
 
