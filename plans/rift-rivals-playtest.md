@@ -1,6 +1,6 @@
-# Rift Rivals • Development playtest
+# Rift Rivals • Playtest and release checks
 
-Draft, 2026-12-30 UTC. [Development #49](https://github.com/kaceycleveland/cincoslop/issues/49) follows [Planning #46](https://github.com/kaceycleveland/cincoslop/pull/46). Tested prototype commit `f945cad2d3698e31185514b4e740268d4b4b59cb` on `2c1f7f53a4d4bcd95cf324cb0274df8fc108c278`. All participants were automated local clients.
+Development, 2026-12-30 UTC. [Development #49](https://github.com/kaceycleveland/cincoslop/issues/49) follows [Planning #46](https://github.com/kaceycleveland/cincoslop/pull/46). Tested prototype commit `f945cad2d3698e31185514b4e740268d4b4b59cb` on `2c1f7f53a4d4bcd95cf324cb0274df8fc108c278`. All participants were automated local clients.
 
 ## Bugs and controls
 
@@ -72,4 +72,35 @@ These checks used mostly stationary defenders and short synthetic names. The scr
 
 **Pass for local checks.** The preview builds original Three.js geometry, procedural canvas art and an original SVG using existing dependencies. Local login supplies synthetic identities through the existing gateway. Production Discord and administrative paths are unchanged and no live services were exercised. The server owns the four seats, scores, damage, cooldowns, offers and timers. Strict input messages have a 512-byte limit, bounded rates and epoch and sequence checks. The release build excluded the prototype and reported 7 domains, 26 files and largest asset 582 KiB. The first preview built a 556,661-byte game JS bundle and 4,417-byte CSS file.
 
-**Keep in draft.** Both layouts, teammate cooldowns, reduced-motion cues, team builds and the shield fix passed the combined local checks. The contribution round remains open pending the maintainer decision or cutoff. Human play, device checks and independent review remain open. Rollback consists of reverting the prototype and report. No release configuration changed.
+## Deploy verification • 2026-12-31 UTC
+
+[Deploy #53](https://github.com/kaceycleveland/cincoslop/issues/53) follows [Development #51](https://github.com/kaceycleveland/cincoslop/pull/51). Tested `4270b4f4b95b04ac466ed82ae587db05e137694a` on `81eda3cab8bc365f17b8229bbf6be48b18d75fbf`. All 23 files moved to `games/rift-rivals/`. The sole change within them lets the socket test resolve its adjacent server after the move. The lockfile adds the workspace and local link with no third-party changes. The previous sections describe historical prototype runs.
+
+**Pass locally.** Node 24.24.0 and npm 11.21.3 ran in a clean Linux sandbox. Offline `npm ci --ignore-scripts` installed 157 packages and linked the workspace. Ran `npm run format` and discarded unrelated Spider Tag formatting. `npm run cf:check` passed all 120 tests, including the 28 Rift Rivals tests and disconnect across KO at tick 205. `npm run test:prototypes` succeeded with zero tests because only the prototype README remains.
+
+- The release catalog had seven games, exactly one Rift Rivals and a four-player limit. The local Wrangler dry run passed with no bindings. The generated assets-only configuration publishes only `dist/public` and lists `rift-rivals.cinco.kleveland.dev` among 8 of 75 domains. The budget check counted 29 of 15,000 public files totaling 4,361,540 bytes. The largest was No See JS at 595,116 bytes (582 KiB rounded up). Rift Rivals added 561,463 bytes of JS, 6,569 of CSS and a 1,252-byte SVG. The 23,721-byte server stayed outside the public directory.
+- Compared the saved release build and `npm run dev` preview. The catalog, build IDs, gateway, browser entry, Rift Rivals JS, CSS, cover and server matched byte for byte. Ran `node games/rift-rivals/browser-check.mjs` against the release build with the local gateway and the same command with `--motion` against the preview. Both used Chromium 158.0.8127.0 with synthetic accounts and mostly passive defenders. The optional browser packages remain external to the project.
+- Both runs ended 3–0 in both modes. Standard duel rounds lasted 212, 204 and 189 fight ticks, and 2v2 lasted 362, 326 and 308. The motion run waited for the zone to narrow and limited browser render callbacks. Its duel took 551, 190 and 184 ticks and teams took 373, 383 and 317. Checked keyboard and twin-stick input, live preference changes, reload into the same seat, both layouts, ally-only draft feedback, stable keyboard focus, committed builds at 360 × 640 and 640 × 360, rematch resets and four-client reconnect to a clean lobby after a local restart. These timings describe automated play.
+- A separate release-build browser check used the dashboard at 1100 × 840 and 360 × 640. A fresh game visit received HTTP 401 before local sign-in. The player saw the offline card and rules, had no server controls and got HTTP 403 on start, restart and stop. The admin used **Servers** for all three actions (HTTP 200 each). **Play now** led to the correct game subdomain, a successful session check and solo practice. The game rejected a second tab for the same account. At four seats the dashboard disabled joining and a fifth identity saw **Arena full**. Four tabs reconnected after restart. Stop returned the dashboard to offline with no page errors.
+
+**Recommendation.** Proceed to independent review and human playtesting. No new release blocker appeared locally. Fighter labels can still overlap when teammates occupy the same spot. This is local evidence only.
+
+## How to playtest
+
+Use Node 24 and a browser that resolves `*.localhost`. From the repository root run the following once the Deploy PR is open.
+
+```sh
+gh pr checkout cinco/5/deploy && npm ci && npm run dev
+```
+
+1. Open [localhost:3000](http://localhost:3000), choose **Local admin**, then **Servers → Rift Rivals → Start server**. Return to **Games → Rift Rivals → Play now**. In a separate browser profile choose **Player** and join. Use distinct profiles for each additional player. Two ready players start a duel. With three in the lobby, wait for the fourth before everyone readies.
+2. Try Glint against Slip. Move with WASD or arrows, aim and hold primary click to fire, cast with Q/E and dodge with Space. On touch use the left stick to move, the right to aim and fire, and the three ability buttons. Stay inside the shrinking border, pick one upgrade after each nonfinal round and win three rounds. Try **Rematch**, add two players and pair Glint’s pool with Cairn’s push or Lumen’s shield. Check the ally pick, then all four builds during countdown. Refresh mid-fight and return within ten seconds.
+3. **Pending human.** Play three rounds with two people, then try four. Record the longest wait, a frustrating or funny moment, rematch interest and one change to retest. Check whether defensive pairs can stall, whether sides feel fair and whether attacks, ally and enemy labels, effects and cooldowns are readable near pillars and when fighters overlap. Check longer builds and reduced-motion comfort.
+4. **Pending physical touch.** On a physical phone with an approved test setup, try both orientations. While holding both sticks, rotate or briefly leave the browser. Have another player confirm movement and new shots stop. Return promptly, confirm the same seat or rejoin, then check fresh movement, fire and abilities. Check aiming with thumbs on screen. If a Fold is already available, optionally repeat through a fold or unfold. The local preview listens on loopback only.
+
+## Operator smoke test and rollback
+
+**Untested in production.** Only a human maintainer merges this release. For the actual merged commit, compare `bash deploy/release-id.sh HEAD` with `release` from the VM’s `https://cinco-api.kleveland.dev/health`. Confirm the VM is healthy before the matching Wrangler publication. Use the same commit for both, check shared capacity and DNS conflicts through the normal release preflight, and verify the **Publish release** result. The local dry run cannot confirm account inventory, DNS, TLS, Docker or Discord.
+
+- Verify DNS and certificates for the dashboard and `rift-rivals.cinco.kleveland.dev`. Sign in through Discord at [Cinco](https://cinco.kleveland.dev), confirm the new card starts offline, and start the server as an admin. Two different Discord users should join through **Play now**, complete a round and draft. Verify a player has no server controls. Check four seats and refusal of a fifth, rematch, restart and reconnect with consenting testers. Confirm other games remain available.
+- If the rollout fails, stop Rift Rivals through **Servers** if available. Revert the Deploy PR through a reviewed human merge, keeping unrelated changes. Let the VM and browser release follow that same revert. Recheck health and release ID, prior catalog and a working game. Review the retired domain, DNS and certificate state. No database migration or shared runtime change needs undoing.

@@ -25,7 +25,7 @@ test(
     const fixture = "rift-local-fixture";
     const child = spawn(
       process.execPath,
-      ["prototypes/rift-rivals/server.ts"],
+      [import.meta.dirname + "/server.ts"],
       {
         env: { LOCAL_PORT: String(port), ARENA_KEY: fixture },
         stdio: ["ignore", "ignore", "inherit"],
