@@ -2,6 +2,7 @@ import "./play.css";
 import { browserSites } from "../../apps/sites.ts";
 import { type Frame, roles, targets, writes, BAR, STEP } from "./band.ts";
 import { stage, colors } from "./stage.ts";
+import { bowFeedback } from "./bow-feedback.ts";
 import { AudioStage, Take } from "./sound.ts";
 const root = document.querySelector("#root")!;
 const $ = (id: string) => document.getElementById(id)!;
@@ -19,7 +20,7 @@ root.innerHTML = `<main>
 <div class="line" id="cue"><button>1 Steady</button><button>2 Offbeat</button></div>
 <div class="line" id="decision"><button id="lock">Lock</button><button id="clear">Clear</button></div>
 <button id="snap">Snap on</button>
-<span id="msg"></span></div></div>
+<span id="msg"></span><span id="bow-status" role="status" class="sr-only"></span></div></div>
 <div id="pads" class="grid"></div>
 <div class="row"><div class="line"><button id="consent">Allow recording</button><button id="stop" class="danger" hidden>Stop recording</button><button id="save" hidden>Save WAV</button></div>
 <button class="primary" id="ready">Ready</button><button id="rejoin" hidden>Rejoin</button></div>
@@ -30,6 +31,7 @@ const sites = browserSites();
 ($("back") as HTMLAnchorElement).href = sites.origin();
 const audio = new AudioStage(),
   take = new Take();
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let render: ReturnType<typeof stage> | undefined;
 try {
   render = stage(document.querySelector("canvas")!);
@@ -173,18 +175,23 @@ function draw(x: Frame, now: number) {
   const step = Math.floor(ms / STEP);
   const ready = audio.ctx?.state === "running";
   show("audio", !ready);
+  const bow = bowFeedback(x, now);
 
   roles.forEach((_, i) => {
     const p = x.seats.find((q) => q.role === i),
       button = btn("role" + i);
     button.disabled = live || !!p;
     button.classList.toggle("selected", i === x.you);
+    button.classList.toggle("bow-accent", !!bow?.accents[i]);
     label(
       button.lastElementChild!,
       p
         ? (i === x.you ? "You" : p.name) +
-            (p.away ? " · Away" : p.ready && !live ? " ✓" : "")
-        : "Join",
+            (p.away ? " · Away" : p.ready && !live ? " ✓" : "") +
+            (bow?.accents[i] ? " · Accent" : "")
+        : bow?.accents[i]
+          ? "Accent"
+          : "Join",
     );
     label(btn("pad" + i).lastElementChild!, labels[x.you][i]);
   });
@@ -275,6 +282,11 @@ function draw(x: Frame, now: number) {
         ? "Enable sound to rejoin."
         : "Waiting for the next downbeat…";
   }
+  if (bow && live) {
+    phase = bow.title;
+    instruction = bow.description;
+  }
+  label($("bow-status"), bow ? bow.title + " " + bow.description : "");
   label($("phase"), phase);
   label($("instruction"), instruction);
   const hits = answer
@@ -300,21 +312,25 @@ function draw(x: Frame, now: number) {
   });
   label(
     $("msg"),
-    live
-      ? b === 24
-        ? x.accent >= 0
-          ? "Accent chosen"
-          : ""
-        : deciding
-          ? x.choice === "lock"
-            ? "Locked"
-            : x.choice === "clear"
-              ? "Cleared"
-              : "Keep"
-          : ""
-      : ready
-        ? ""
-        : "Enable sound to play",
+    bow
+      ? result
+        ? bow.title + " " + bow.description
+        : ""
+      : live
+        ? b === 24
+          ? x.accent >= 0
+            ? "Accent chosen"
+            : ""
+          : deciding
+            ? x.choice === "lock"
+              ? "Locked"
+              : x.choice === "clear"
+                ? "Cleared"
+                : "Keep"
+            : ""
+        : ready
+          ? ""
+          : "Enable sound to play",
   );
   show("ready", !live);
   btn("ready").disabled = !ready || x.seats.length < 2;
@@ -330,7 +346,26 @@ function draw(x: Frame, now: number) {
     roles.map((_, i) => x.seats.some((p) => p.role === i && !p.away)),
     Math.exp(-Math.max(0, ms % 600) / 150),
     x.you,
+    bow?.accents ?? null,
+    reducedMotion.matches || result,
   );
+}
+function clearBowDisplay() {
+  label($("bow-status"), "");
+  label($("msg"), "");
+  roles.forEach((_, i) => {
+    const role = btn("role" + i);
+    if (!role.classList.contains("bow-accent")) return;
+    role.classList.remove("bow-accent");
+    if (role.lastElementChild?.textContent?.endsWith(" · Accent"))
+      label(
+        role.lastElementChild,
+        role.lastElementChild.textContent.slice(0, -9),
+      );
+    else if (role.lastElementChild?.textContent === "Accent")
+      label(role.lastElementChild, "Join");
+  });
+  render?.([false, false, false, false], 0, -1, null, reducedMotion.matches);
 }
 function connect() {
   show("rejoin", false);
@@ -355,6 +390,7 @@ function connect() {
     take.clear();
     discard();
     f = undefined;
+    clearBowDisplay();
     label($("phase"), "Off stage");
     label($("instruction"), e.reason || "Connection lost. Rejoin when ready.");
     for (const id of [
@@ -387,6 +423,10 @@ setInterval(() => {
   if (!f || document.hidden) return;
   if (t - received > 900) {
     audio.reset();
+    if ($("bow-status").textContent) {
+      clearBowDisplay();
+      label($("instruction"), "Waiting for a fresh band snapshot.");
+    }
     label($("phase"), "Waiting for the band…");
     return;
   }

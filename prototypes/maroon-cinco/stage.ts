@@ -107,19 +107,27 @@ export function stage(canvas: HTMLCanvasElement) {
       for (let i = 0; i < 4; i++) disc(i * 0.24 - 0.98, 0.54, 0.075, ink, 0.28);
     }
   }
+  const highlight = new T.Color(white);
   let width = 0;
-  return (occupied: boolean[], pulse: number, selected: number) => {
+  return (
+    occupied: boolean[],
+    pulse: number,
+    selected: number,
+    bow: boolean[] | null,
+    reducedMotion: boolean,
+  ) => {
     if (canvas.clientWidth !== width) {
       width = canvas.clientWidth;
       renderer.setSize(width, Math.round(width / 4), false);
     }
     groups.forEach((g, r) => {
-      g.scale.setScalar(occupied[r] ? 0.95 + 0.04 * pulse : 0.68);
-      g.position.y = occupied[r] ? pulse * 0.075 : 0;
-      g.rotation.y = (selected === r ? 0.15 : 0) * pulse;
-      lights[r].color
-        .set(colors[r])
-        .multiplyScalar(occupied[r] ? 0.64 + 0.36 * pulse : 0.1);
+      const motion = reducedMotion || (bow && !bow[r]) ? 0 : pulse;
+      g.scale.setScalar(occupied[r] ? 0.95 + 0.04 * motion : 0.68);
+      g.position.y = occupied[r] ? motion * 0.075 : 0;
+      g.rotation.y = (selected === r ? 0.15 : 0) * motion;
+      const light = lights[r].color.set(colors[r]);
+      if (bow?.[r]) light.lerp(highlight, 0.6);
+      else light.multiplyScalar(occupied[r] ? 0.64 + 0.36 * motion : 0.1);
     });
     renderer.render(scene, camera);
   };
