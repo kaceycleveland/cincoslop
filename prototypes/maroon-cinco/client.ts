@@ -356,10 +356,12 @@ function draw(x: Frame, now: number) {
       : take.missing
         ? "Incomplete take. Save unavailable."
         : "Switch instruments or play again."
-    : "Pick a free instrument. " +
-      (x.seats.length === 1
-        ? "A friend can join from the arcade."
-        : "Ready up together to start.");
+    : x.seats.length === roles.length
+      ? "All instruments taken. Keep yours or agree on a swap before Ready."
+      : "Pick a free instrument. " +
+        (x.seats.length === 1
+          ? "A friend can join from the arcade."
+          : "Ready up together to start.");
   if (live) {
     phase =
       b === 24

@@ -362,3 +362,13 @@ input {
   outline: 2px solid #fff4da;
   outline-offset: 4px;
 }
+
+@media (max-width: 560px) {
+  /* Keep the stage still when an audio interruption reveals Enable sound. */
+  .jam-live header {
+    min-height: 44px;
+  }
+  .jam-live header .line:has(#audio:not([hidden])) small {
+    display: none;
+  }
+}
