@@ -291,3 +291,48 @@ input {
     margin: 11px 0 15px;
   }
 }
+
+/* In a live Jam the new draft and the pending previous-bar decision are
+   separate. Reserve the same rows before, during and after the deadline. */
+.jam-live #instruction {
+  min-height: 2lh;
+}
+.jam-live #draft-label {
+  display: block;
+  margin-top: 8px;
+}
+.jam-live #lane {
+  margin-top: 5px;
+}
+.jam-live #actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+.jam-live #decision {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 7px;
+  border-radius: 11px;
+  background: #160c1a;
+}
+.jam-live #decision-note {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.025em;
+}
+.jam-live #decision button {
+  width: 100%;
+  min-height: 44px;
+}
+.jam-live #snap {
+  justify-self: start;
+  min-width: 100px;
+}
+.jam-live #msg {
+  min-height: 1lh;
+}

@@ -3,6 +3,11 @@ import { browserSites } from "../../apps/sites.ts";
 import { type Frame, roles, targets, writes, BAR, STEP } from "./band.ts";
 import { stage, colors } from "./stage.ts";
 import { bowFeedback } from "./bow-feedback.ts";
+import {
+  jamControls,
+  sameDecision,
+  type DecisionPress,
+} from "./jam-controls.ts";
 import { AudioStage, Take } from "./sound.ts";
 const root = document.querySelector("#root")!;
 const $ = (id: string) => document.getElementById(id)!;
@@ -14,11 +19,11 @@ root.innerHTML = `<main>
 <div class="row"><small id="tag">Connecting</small><small id="recording"></small><small id="score"></small></div>
 <h2 id="phase">Finding your band…</h2>
 <p id="instruction"></p>
-<div id="lane" class="strip"></div>
+<small id="draft-label" hidden></small><div id="lane" class="strip"></div>
 <div id="modes" class="line"><button>Rhythm</button><button>No score</button><button>Free Jam</button></div>
 <div class="row" id="actions">
 <div class="line" id="cue"><button>1 Steady</button><button>2 Offbeat</button></div>
-<div class="line" id="decision"><button id="lock">Lock</button><button id="clear">Clear</button></div>
+<div class="line" id="decision"><small id="decision-note" hidden></small><button id="lock">Lock</button><button id="clear">Clear</button></div>
 <button id="snap">Snap on</button>
 <span id="msg"></span><span id="bow-status" role="status" class="sr-only"></span></div></div>
 <div id="pads" class="grid"></div>
@@ -119,7 +124,32 @@ for (const [id, action] of [
     (el as HTMLButtonElement).onclick = () => send(action, i);
   });
 }
-for (const k of ["lock", "clear", "stop"]) btn(k).onclick = () => send(k);
+let renderedDecision: DecisionPress | undefined;
+for (const k of ["lock", "clear"]) {
+  const el = btn(k);
+  let press: DecisionPress | undefined;
+  el.onpointerdown = () => {
+    press =
+      f && !el.disabled && sameDecision(renderedDecision, f)
+        ? renderedDecision
+        : undefined;
+  };
+  el.onpointercancel = () => {
+    press = undefined;
+  };
+  el.onclick = (e) => {
+    const keyboard = e.detail === 0 && !(e as PointerEvent).pointerType;
+    if (
+      f &&
+      !el.disabled &&
+      sameDecision(renderedDecision, f) &&
+      (keyboard || sameDecision(press, f))
+    )
+      send(k);
+    press = undefined;
+  };
+}
+btn("stop").onclick = () => send("stop");
 btn("consent").onclick = () => send("consent", f?.consent ? 0 : 1);
 btn("ready").onclick = () => {
   if (f) send("ready", f.seats.find((s) => s.role === f?.you)?.ready ? 0 : 1);
@@ -155,7 +185,9 @@ document.addEventListener("keydown", (e) => {
     !$("decision").hidden
   ) {
     e.preventDefault();
-    send(k === " " ? "lock" : "clear");
+    const action = k === " " ? "lock" : "clear";
+    if (!btn(action).disabled && sameDecision(renderedDecision, f))
+      send(action);
   }
 });
 function label(el: Element, text: string) {
@@ -176,6 +208,12 @@ function draw(x: Frame, now: number) {
   const ready = audio.ctx?.state === "running";
   show("audio", !ready);
   const bow = bowFeedback(x, now);
+  const jamUi = jamControls(x, now);
+  root.classList.toggle("jam-live", jamUi.active);
+  show("draft-label", jamUi.active);
+  label($("draft-label"), jamUi.draftText);
+  show("decision-note", jamUi.active);
+  label($("decision-note"), jamUi.decisionText);
 
   roles.forEach((_, i) => {
     const p = x.seats.find((q) => q.role === i),
@@ -222,13 +260,20 @@ function draw(x: Frame, now: number) {
     el.classList.toggle("on", i === x.cue);
     (el as HTMLButtonElement).disabled = !early;
   });
-  show("decision", live && deciding);
+  show("decision", jamUi.active || (live && deciding));
+  renderedDecision = live && deciding ? { take: x.take, bar: b } : undefined;
   for (const k of ["lock", "clear"]) {
-    btn(k).disabled = !early;
+    btn(k).disabled = jamUi.active ? !jamUi.canDecide : !early;
     btn(k).classList.toggle("on", x.choice === k);
   }
-  label(btn("lock"), "Lock " + (b - 1));
-  label(btn("clear"), "Clear " + (b - 1));
+  label(
+    btn("lock"),
+    jamUi.active && jamUi.prior === null ? "Lock" : "Lock " + (b - 1),
+  );
+  label(
+    btn("clear"),
+    jamUi.active && jamUi.prior === null ? "Clear" : "Clear " + (b - 1),
+  );
   show("snap", jam);
   label(btn("snap"), snap ? "Snap on" : "Snap off");
   const wait = live && (!ready || audio.resumeAt > b || x.from > b);
@@ -321,7 +366,7 @@ function draw(x: Frame, now: number) {
           ? x.accent >= 0
             ? "Accent chosen"
             : ""
-          : deciding
+          : deciding && !jamUi.active
             ? x.choice === "lock"
               ? "Locked"
               : x.choice === "clear"
@@ -390,6 +435,10 @@ function connect() {
     take.clear();
     discard();
     f = undefined;
+    renderedDecision = undefined;
+    root.classList.remove("jam-live");
+    show("draft-label", false);
+    show("decision-note", false);
     clearBowDisplay();
     label($("phase"), "Off stage");
     label($("instruction"), e.reason || "Connection lost. Rejoin when ready.");
