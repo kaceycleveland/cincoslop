@@ -84,7 +84,9 @@ const timer = setInterval(() => {
       continue;
     }
     if (ws.readyState !== WebSocket.OPEN) continue;
-    const ping = !p.ping && now - p.last > 1000;
+    // A missed heartbeat snapshot must not permanently silence the probe.
+    // Retry at most once per second while retaining the idle-close bound.
+    const ping = now - p.last > 1000 && (!p.ping || now - p.ping >= 1000);
     if (ping) p.ping = now;
     ws.send(JSON.stringify({ ...band.frame(p.id, now), ping }));
   }
