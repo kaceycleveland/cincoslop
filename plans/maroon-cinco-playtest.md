@@ -45,3 +45,14 @@ In the isolated copy, `npm ci --offline --ignore-scripts` installed 157 packages
 - The heartbeat regression failed on the prior server and passed with the fix. A separate silent loopback client timed out after 15.04 seconds. Collector tests blocked export with missing or wrong-bar finale confirmation. Offline install with scripts disabled, formatting, all 120 repository tests, Wrangler dry run and 13/13 prototype tests passed.
 
 These checks used simulated delivery faults on loopback. Physical phone recovery, real network conditions and listening by two people remain untested.
+
+## Mobile Jam decisions · 2027-01-02 UTC
+
+**Pass locally** on `f00b02944e7dde6af9717c2ec464f3c037faa189` with [@kaceycleveland-agent’s controls](https://github.com/kaceycleveland/cincoslop/issues/56#issuecomment-8294758409). Two independent Chromium 143 contexts entered through the local dashboard and completed one 60-second set in each mode. Guitar used keyboard and mouse at 360 × 640. Drums used touch emulation and reduced motion at 390 × 844.
+
+- Both locked bar 1 while adding a hit to the bar 2 draft. At beat 3 the prior decision showed “Lock (closed)” and the current draft still showed one hit. Both held Clear from bar 3 into bar 4. Both browsers emitted clicks on release, neither sent a choice and both parts continued. Fresh Backspace and Clear inputs in bar 5 removed both parts in bar 6. Both locked new parts in bar 7 and saw “Quiet finish” after resting at Band Bow.
+- Across count-in and all 24 Jam bars, Lock, Clear, Snap and the pad row stayed in place. Lock and Clear each measured about 146 × 44 pixels on the narrower screen and 160 × 44 on the wider one. Snap measured 100 × 44. Compared with `9c4081e`, the new rows moved the pads 113.55 pixels lower. All four 75-pixel-tall pads fit without scrolling, ending at 593.31 and 600.36 pixels. No horizontal page overflow or clipped draft and decision labels appeared. The footer extended below the shorter viewport.
+- Rhythm hid the Jam labels, showed two targets per instrument, accepted both locks and showed both parts in the bar 4 mix. The next leader switched from Offbeat to Steady. Both clients showed “Together!” for Guitar and Drums. The previously noted narrow accent caption still truncates.
+- Node 24 offline install with scripts disabled, formatting, 120 repository tests, Wrangler dry run and 15/15 prototype tests passed. The regressions include cross-take presses. The preview had 32 files, largest 595,116 bytes, with 561,491 bytes of Maroon Cinco JavaScript and 4,061 bytes of CSS.
+
+**Pending human** · Check thumb reach and browser chrome on a physical phone. These automated sessions verified input, layout and shared state. They did not measure audible timing or enjoyment.
