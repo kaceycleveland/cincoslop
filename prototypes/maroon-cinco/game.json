@@ -1,0 +1,9 @@
+{
+  "slug": "maroon-cinco",
+  "name": "Maroon Cinco",
+  "genre": "Co-op rhythm",
+  "pitch": "Pass the spotlight, lock a groove and take a bow together.",
+  "rules": "Enable sound, pick a part and ready up. Choose a cue with 1/2. Tap D F J K or the four pads to answer. Lock with Space or clear with Backspace in the first two beats of the next bar. Leave room for a friend. Saving a mix requires everyone’s consent.",
+  "color": "#ff7569",
+  "maxPlayers": 4
+}
