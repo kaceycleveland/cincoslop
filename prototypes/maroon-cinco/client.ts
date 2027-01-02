@@ -15,6 +15,7 @@ const btn = (id: string) => $(id) as HTMLButtonElement;
 root.innerHTML = `<main>
 <header><h1>Maroon <em>Cinco</em></h1><div class="line"><small>100 BPM · 4/4</small><button id="audio" class="primary">Enable sound</button></div></header>
 <div class="stage"><canvas aria-hidden="true"></canvas><div class="grid" id="roles"></div></div>
+<div id="swaps" class="line" hidden><span role="status" id="swap-text"></span><span class="line" id="swap-buttons"></span></div>
 <div class="panel">
 <div class="row"><small id="tag">Connecting</small><small id="recording"></small><small id="score"></small></div>
 <h2 id="phase">Finding your band…</h2>
@@ -26,7 +27,7 @@ root.innerHTML = `<main>
 <div class="line" id="decision"><small id="decision-note" hidden></small><button id="lock">Lock</button><button id="clear">Clear</button></div>
 <button id="snap">Snap on</button>
 <span id="msg"></span><span id="bow-status" role="status" class="sr-only"></span></div></div>
-<div id="pads" class="grid"></div>
+<div id="pads" class="grid" tabindex="0" role="group" aria-label="Instrument pads. D F J K to play, Space to lock, Backspace to clear."></div>
 <div class="row"><div class="line"><button id="consent">Allow recording</button><button id="stop" class="danger" hidden>Stop recording</button><button id="save" hidden>Save WAV</button></div>
 <button class="primary" id="ready">Ready</button><button id="rejoin" hidden>Rejoin</button></div>
 <p id="help">Recording is off by default. Everyone must agree for this set. Each player with a complete take can download the mix. Saved files cannot be recalled.</p>
@@ -82,11 +83,18 @@ btn("snap").onclick = () => {
   snap = !snap;
 };
 function send(action: string, value = 0) {
+  if (
+    f &&
+    f.state === "live" &&
+    ["pad", "lock", "clear", "cue"].includes(action) &&
+    (document.hidden || performance.now() - received > 900 || audio.waiting(f))
+  )
+    return;
   if (f && ws.readyState === 1 && ws.bufferedAmount < 4096)
     ws.send(JSON.stringify([action, ++seq, f.take, f.bar, value]));
 }
 function play(pad: number) {
-  if (!f) return;
+  if (!f || document.hidden || audio.waiting(f)) return;
   audio.play(f.you, pad, 0, true);
   const el = btn("pad" + pad);
   el.classList.add("active");
@@ -100,7 +108,8 @@ for (let i = 0; i < 4; i++) {
   role.className = "role";
   role.style.setProperty("--c", colors[i]);
   role.append(roles[i], document.createElement("span"));
-  role.onclick = () => send("role", i);
+  role.onclick = () =>
+    send(f?.seats.some((s) => s.role === i) ? "swap" : "role", i);
   $("roles").append(role);
   const pad = document.createElement("button");
   pad.className = "pad";
@@ -124,6 +133,45 @@ for (const [id, action] of [
     (el as HTMLButtonElement).onclick = () => send(action, i);
   });
 }
+let shownOffer = -1;
+function swaps(x: Frame) {
+  const active = x.state !== "live" && x.seats.length > 1;
+  show("swaps", active);
+  const offer = active ? x.offer : null;
+  const sent = offer?.from === x.you;
+  const invited = offer?.to === x.you;
+  label(
+    $("swap-text"),
+    !offer
+      ? "Before Ready, tap another player’s instrument to ask for a swap."
+      : sent
+        ? "Waiting for " + roles[offer.to] + " to swap…"
+        : invited
+          ? "Swap your " +
+            roles[x.you] +
+            " for " +
+            roles[offer.from] +
+            "? Everyone will need to ready up and choose recording again."
+          : roles[offer.from] +
+            " and " +
+            roles[offer.to] +
+            " are considering a swap.",
+  );
+  if (shownOffer === (offer?.token ?? -1)) return;
+  shownOffer = offer?.token ?? -1;
+  const buttons = $("swap-buttons");
+  buttons.replaceChildren();
+  if (!offer || (!sent && !invited)) return;
+  // A replaced offer gets new buttons so an old click cannot accept it.
+  const add = (text: string, action: string) => {
+    const button = document.createElement("button");
+    button.textContent = text;
+    button.onclick = () => send(action, offer.token);
+    buttons.append(button);
+  };
+  if (invited) add("Accept swap", "accept");
+  add(sent ? "Cancel" : "Decline", "decline");
+}
 let renderedDecision: DecisionPress | undefined;
 for (const k of ["lock", "clear"]) {
   const el = btn(k);
@@ -134,9 +182,11 @@ for (const k of ["lock", "clear"]) {
         ? renderedDecision
         : undefined;
   };
-  el.onpointercancel = () => {
+  const release = () => {
     press = undefined;
   };
+  el.onpointercancel = release;
+  window.addEventListener("blur", release);
   el.onclick = (e) => {
     const keyboard = e.detail === 0 && !(e as PointerEvent).pointerType;
     if (
@@ -173,15 +223,20 @@ document.addEventListener("keydown", (e) => {
     e.metaKey ||
     e.ctrlKey ||
     e.altKey ||
-    e.target instanceof HTMLInputElement
+    e.defaultPrevented ||
+    (e.target instanceof Element &&
+      e.target.closest("input, textarea, select, [contenteditable], a"))
   )
     return;
   const k = e.key.toUpperCase();
-  if (keys.includes(k)) play(keys.indexOf(k));
-  else if (k === "1" || k === "2") send("cue", Number(k) - 1);
+  if (keys.includes(k)) {
+    $("pads").focus({ preventScroll: true });
+    play(keys.indexOf(k));
+  } else if (k === "1" || k === "2") send("cue", Number(k) - 1);
   else if (
     (k === " " || k === "BACKSPACE") &&
     f?.state === "live" &&
+    !(e.target instanceof Element && e.target.closest("button")) &&
     !$("decision").hidden
   ) {
     e.preventDefault();
@@ -208,6 +263,7 @@ function draw(x: Frame, now: number) {
   const ready = audio.ctx?.state === "running";
   show("audio", !ready);
   const bow = bowFeedback(x, now);
+  swaps(x);
   const jamUi = jamControls(x, now);
   root.classList.toggle("jam-live", jamUi.active);
   show("draft-label", jamUi.active);
@@ -218,7 +274,18 @@ function draw(x: Frame, now: number) {
   roles.forEach((_, i) => {
     const p = x.seats.find((q) => q.role === i),
       button = btn("role" + i);
-    button.disabled = live || !!p;
+    button.disabled =
+      live || !!x.offer || (!!p && (p === me || p.ready || me.ready));
+    const changed =
+      live && x.changed[i]
+        ? x.current.parts[i].length
+          ? "Changed"
+          : "Cleared"
+        : "";
+    if (changed) button.dataset.change = changed;
+    else delete button.dataset.change;
+    button.title =
+      changed || (!button.disabled && p ? "Ask to swap with " + p.name : "");
     button.classList.toggle("selected", i === x.you);
     button.classList.toggle("bow-accent", !!bow?.accents[i]);
     label(
@@ -263,7 +330,8 @@ function draw(x: Frame, now: number) {
   show("decision", jamUi.active || (live && deciding));
   renderedDecision = live && deciding ? { take: x.take, bar: b } : undefined;
   for (const k of ["lock", "clear"]) {
-    btn(k).disabled = jamUi.active ? !jamUi.canDecide : !early;
+    btn(k).disabled =
+      audio.waiting(x) || (jamUi.active ? !jamUi.canDecide : !early);
     btn(k).classList.toggle("on", x.choice === k);
   }
   label(
@@ -276,7 +344,7 @@ function draw(x: Frame, now: number) {
   );
   show("snap", jam);
   label(btn("snap"), snap ? "Snap on" : "Snap off");
-  const wait = live && (!ready || audio.resumeAt > b || x.from > b);
+  const wait = audio.waiting(x);
   let phase = result
     ? "That’s a wrap"
     : x.seats.length < 2
@@ -400,6 +468,7 @@ function clearBowDisplay() {
   label($("msg"), "");
   roles.forEach((_, i) => {
     const role = btn("role" + i);
+    if (!f) delete role.dataset.change;
     if (!role.classList.contains("bow-accent")) return;
     role.classList.remove("bow-accent");
     if (role.lastElementChild?.textContent?.endsWith(" · Accent"))
@@ -443,6 +512,7 @@ function connect() {
     label($("phase"), "Off stage");
     label($("instruction"), e.reason || "Connection lost. Rejoin when ready.");
     for (const id of [
+      "swaps",
       "save",
       "ready",
       "consent",
@@ -459,7 +529,10 @@ function connect() {
 btn("rejoin").onclick = connect;
 document.addEventListener("visibilitychange", () => {
   audio.reset();
-  if (document.hidden) lastTick = -1;
+  // Refresh the server clock before scheduling after tab restoration.
+  received = -Infinity;
+  lastTick = -Infinity;
+  renderedDecision = undefined;
 });
 window.addEventListener("pagehide", () => {
   audio.reset();
@@ -479,7 +552,7 @@ setInterval(() => {
     label($("phase"), "Waiting for the band…");
     return;
   }
-  audio.pump(f, t + offset);
+  audio.pump(f, t + offset, document.hidden);
   if (t - lastTick >= 55) {
     draw(f, t + offset);
     lastTick = t;

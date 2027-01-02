@@ -23,6 +23,9 @@ export function parse(raw: string) {
       ![
         "ready",
         "role",
+        "swap",
+        "accept",
+        "decline",
         "cue",
         "lock",
         "clear",
@@ -39,7 +42,7 @@ export function parse(raw: string) {
         (n) => Number.isSafeInteger(n) && n >= 0,
       ) ||
       bar > 24 ||
-      value > 7
+      value > (action === "accept" || action === "decline" ? 0x7fffffff : 7)
     )
       return;
     return { action, seq, take, bar, value };
@@ -80,10 +83,15 @@ export class Band {
   previous = empty();
   bow: Bow | null = null;
   accents = [-1, -1, -1, -1];
+  changed = roles.map(() => false);
+  offer: { from: number; to: number; token: number; expires: number } | null =
+    null;
+  private serial = 0;
   active() {
     return [...this.seats.values()].filter((p) => !p.until);
   }
   resetReady() {
+    this.offer = null;
     for (const p of this.seats.values()) {
       p.ready = false;
       p.consent = false;
@@ -109,6 +117,8 @@ export class Band {
     return true;
   }
   remove(id: string, now: number) {
+    // Settle any crossed scoring boundary before removing the player.
+    this.step(now);
     const p = this.seats.get(id);
     if (!p || p.until) return;
     this.recording = false;
@@ -128,6 +138,7 @@ export class Band {
     }
   }
   end(success: boolean) {
+    this.changed.fill(false);
     this.state = success ? "result" : "lobby";
     this.resetReady();
     this.drafts = empty();
@@ -147,6 +158,8 @@ export class Band {
     }
   }
   begin(now: number) {
+    this.offer = null;
+    this.changed.fill(false);
     this.take++;
     this.start = now + 400;
     this.state = "live";
@@ -169,6 +182,7 @@ export class Band {
     }
   }
   step(now: number) {
+    if (this.offer && now >= this.offer.expires) this.offer = null;
     if (this.state !== "live") return;
     for (const [id, p] of this.seats)
       if (p.until && now >= p.until) this.seats.delete(id);
@@ -182,7 +196,22 @@ export class Band {
       const b = (this.bar = Math.floor(this.half / 2));
       const players = this.active();
       if (this.half % 2 === 0) {
+        const before = this.current;
         if (this.next) this.current = this.next;
+        // Compare the committed notes, not the player's intent. Re-locking
+        // an identical pattern should not draw attention away from a change.
+        this.changed = this.current.parts.map((part, role) => {
+          const old = before.parts[role];
+          return (
+            part.length !== old.length ||
+            part.some(
+              (h, i) =>
+                h.slot !== old[i].slot ||
+                h.pad !== old[i].pad ||
+                h.offset !== old[i].offset,
+            )
+          );
+        });
         this.next = null;
         this.previous = this.drafts;
         this.drafts = empty();
@@ -206,6 +235,7 @@ export class Band {
       } else {
         const parts = empty();
         for (const p of players) {
+          if (p.from > b) continue;
           const r = p.role;
           parts[r] =
             p.choice === "clear"
@@ -239,6 +269,36 @@ export class Band {
       return;
     }
     if (this.state !== "live") {
+      // One bounded, explicit offer between unready seats. Neither a
+      // simultaneous request nor an answer for a prior offer is acceptance.
+      if (
+        a === "swap" &&
+        !this.offer &&
+        !p.ready &&
+        v !== r &&
+        this.active().some((q) => q.role === v && !q.ready)
+      ) {
+        this.serial = (this.serial % 0x7fffffff) + 1;
+        this.offer = {
+          from: r,
+          to: v,
+          token: this.serial,
+          expires: now + 12000,
+        };
+      }
+      const offer = this.offer;
+      if (offer && v === offer.token) {
+        if (a === "decline" && (r === offer.from || r === offer.to))
+          this.offer = null;
+        if (a === "accept" && r === offer.to) {
+          const sender = this.active().find((q) => q.role === offer.from);
+          if (sender && !sender.ready && !p.ready) {
+            sender.role = r;
+            p.role = offer.from;
+            this.resetReady();
+          }
+        }
+      }
       if (
         a === "role" &&
         v < 4 &&
@@ -253,6 +313,8 @@ export class Band {
       }
       if (a === "consent" && v <= 1 && !p.ready) p.consent = !!v;
       if (a === "ready" && v <= 1) {
+        if (this.offer && (r === this.offer.from || r === this.offer.to))
+          this.offer = null;
         p.ready = !!v;
         if (this.seats.size >= 2 && this.active().every((q) => q.ready))
           this.begin(now);
@@ -304,6 +366,8 @@ export class Band {
       bar: this.bar,
       mode: this.mode,
       you: p.role,
+      changed: this.changed,
+      offer: this.offer,
       seats: [...this.seats.values()].map(({ name, role, ready, until }) => ({
         name,
         role,

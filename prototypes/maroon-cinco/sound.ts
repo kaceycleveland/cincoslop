@@ -147,7 +147,9 @@ export class AudioStage {
   ctx?: AudioContext;
   output?: GainNode;
   sources = new Set<AudioBufferSourceNode>();
-  queued = new Set<string>();
+  queued = new Map<string, { bar: number; source: AudioBufferSourceNode }>();
+  private lastPump = -Infinity;
+  private armed = false;
   buffers = new Map<number, AudioBuffer>();
   id = -1;
   resumeAt = 0;
@@ -163,10 +165,26 @@ export class AudioStage {
     await ctx.resume();
   }
   reset() {
-    for (const s of this.sources) s.stop();
+    for (const s of this.sources) {
+      s.stop();
+      s.disconnect();
+    }
     this.sources.clear();
     this.queued.clear();
     this.id = -1;
+    this.lastPump = -Infinity;
+    this.armed = false;
+    this.resumeAt = 0;
+  }
+  waiting(f: Frame) {
+    return (
+      f.state === "live" &&
+      (this.ctx?.state !== "running" ||
+        this.id !== f.take ||
+        !this.armed ||
+        this.resumeAt > f.bar ||
+        f.from > f.bar)
+    );
   }
   play(r: number, p: number, after = 0, preview = false) {
     const ctx = this.ctx;
@@ -195,31 +213,58 @@ export class AudioStage {
     this.sources.add(source);
     source.onended = () => this.sources.delete(source);
     source.start(ctx.currentTime + after / 1000);
+    return source;
   }
-  pump(f: Frame, now: number) {
-    if (!this.ctx || this.ctx.state !== "running" || document.hidden) return;
-    if (f.state !== "live") {
+  pump(f: Frame, now: number, hidden: boolean) {
+    if (
+      !this.ctx ||
+      this.ctx.state !== "running" ||
+      hidden ||
+      f.state !== "live"
+    ) {
       if (this.id !== -1) this.reset();
       return;
     }
     const elapsed = now - f.start;
-    if (this.id !== f.take) {
+    if (this.id !== f.take || now - this.lastPump > 200) {
       this.reset();
       this.id = f.take;
-      this.resumeAt = Math.max(0, Math.ceil((elapsed + 35) / BAR));
     }
+    this.lastPump = now;
+    // Wait for a known revision with enough lead to schedule its downbeat.
+    // If its snapshot arrives late, never start halfway through that bar.
+    if (!this.armed) {
+      this.resumeAt = Math.max(f.from, 0, Math.ceil((elapsed + 35) / BAR));
+      const lead = this.resumeAt * BAR - elapsed;
+      if (
+        lead > 200 ||
+        (f.current.bar !== this.resumeAt && f.next?.bar !== this.resumeAt)
+      )
+        return;
+      this.armed = true;
+    }
+    const pending = new Set<string>();
     const schedule = (bar: number, list: Note[], kind: string) => {
       if (bar < this.resumeAt) return;
-      list.forEach(([ms, r, p], i) => {
-        const after = bar * BAR + ms - elapsed,
-          k = kind + "-" + bar + "-" + i;
-        if (after < 12 || after > 200 || this.queued.has(k)) return;
-        this.queued.add(k);
-        this.play(r, p, after);
-      });
+      for (const [ms, r, p] of list) {
+        const after = bar * BAR + ms - elapsed;
+        const k = [kind, bar, ms, r, p].join("-");
+        pending.add(k);
+        if (after < 12 || after > 200 || this.queued.has(k)) continue;
+        // Recalculate from the running context's clock on every pump.
+        const source = this.play(r, p, after);
+        if (source) this.queued.set(k, { bar, source });
+      }
     };
     for (const m of [f.current, f.next])
       if (m) schedule(m.bar, notes(m), "loop");
     if (f.bow) schedule(24, finish(f.bow), "bow");
+    for (const [key, job] of this.queued) {
+      if (pending.has(key)) continue;
+      // Prune old bars without clipping their tails. A pending part may
+      // have been silenced by a disconnect since the previous snapshot.
+      if (job.bar >= f.current.bar) job.source.stop();
+      this.queued.delete(key);
+    }
   }
 }

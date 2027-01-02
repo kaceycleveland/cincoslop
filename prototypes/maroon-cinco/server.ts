@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
+import { stalled } from "./transport.ts";
 import { Band, parse } from "./band.ts";
 const key = process.env.ARENA_KEY;
 if (!key) throw Error("Missing game key");
@@ -79,7 +80,7 @@ const timer = setInterval(() => {
   const now = performance.now();
   band.step(now);
   for (const [ws, p] of peers) {
-    if (now - p.last > 15000 || ws.bufferedAmount > 64000) {
+    if (stalled(now - p.last, ws.bufferedAmount)) {
       ws.terminate();
       continue;
     }

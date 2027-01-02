@@ -336,3 +336,29 @@ input {
 .jam-live #msg {
   min-height: 1lh;
 }
+
+#swaps {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #ebd6d6;
+}
+.role {
+  position: relative;
+}
+.role[data-change]::before {
+  content: attr(data-change);
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  background: #ffe6aa;
+  color: #311329;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+#pads:focus-visible {
+  outline: 2px solid #fff4da;
+  outline-offset: 4px;
+}
